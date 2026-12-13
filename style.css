@@ -1,0 +1,3383 @@
+@charset "UTF-8";
+/*
+Theme Name: 青简
+Theme URL: https://www.emlog.net/template/detail/1335
+Description: 面向个人博客的阅读型 Emlog 主题，卡片信息流 + 清爽详情页，莫兰迪绿配色与纸感留白，支持深色模式、响应式、CSS 变量主题定制。
+Version: 1.0
+Author: 肖
+Author URL: https://github.com/xiaoweb-s
+*/
+
+/* ============================================================
+ * 0. 设计令牌（视觉体系 = test/index.html）
+ * ------------------------------------------------------------
+ * 这一版的全部配色 / 圆角 / 阴影 / 间距都以 test/index.html 为准：
+ *   底色 #f6f7f4（极浅灰绿）、纸面 #fff、正文墨色 #20251f，
+ *   品牌绿 #668b68（浅）/ #476d4c（深），圆角 15px，阴影 0 8px 28px rgba(34,48,35,.045)。
+ *
+ * 【为什么用色阶变量而不是一堆字面色值】
+ *   上一版正文里散落 90+ 处字面色值，改一处配色要全文件搜一遍。
+ *   这次收拢成语义令牌：底色 / 纸面 / 墨色三级 / 线 / 品牌三档，
+ *   深色模式只覆盖令牌、不重写规则，避免「深色模式下漏改某个块」。
+ *
+ * 【向后兼容】--tt-brand 等旧变量仍然保留并映射到新的品牌色，
+ *   后台「品牌主色」内联覆盖（tt_brand_css）仍然生效，老设置不会失效。
+ * ============================================================ */
+:root {
+    /* ---- 品牌色（默认取 test 的莫兰迪绿；后台可整体替换） ---- */
+    --tt-brand: #668b68;
+    --tt-brand-hover: #476d4c;
+    --tt-brand-soft: #edf4eb;
+    --tt-brand-soft-2: #f1f4ed;
+    --tt-brand-ink: #476d4c;
+    --tt-brand-light: #8fbd78;
+
+    /* ---- 品牌标记四色（页头 / 页脚那个 2×2 小方块） ---- */
+    --tt-mark-1: #70a56e;
+    --tt-mark-2: #e8bd59;
+    --tt-mark-3: #62a6d5;
+    --tt-mark-4: #8fbd78;
+
+    /* ---- 纸张与墨色 ---- */
+    --tt-bg: #f6f7f4;
+    --tt-surface: #ffffff;
+    --tt-surface-2: #fbfcfa;
+    --tt-surface-3: #f5f6f4;
+    --tt-text: #20251f;
+    --tt-text-2: #4e574d;
+    --tt-text-3: #899087;
+    --tt-text-4: #a0a69d;
+    --tt-border: #edf0e9;
+    --tt-border-2: #f0f1ee;
+    --tt-border-3: #f3f5ef;
+    /* 表格专用：--tt-border 太浅，当成单元格线在浅色下几乎看不见；
+     * 这里单独给一档「看得见但不抢眼」的线色，深色模式反向提亮 */
+    --tt-table-line: #e4e8df;
+    --tt-table-head-bg: #f4f6f1;
+    --tt-table-stripe: #fafbf8;
+
+    /* ---- 语义色 ---- */
+    --tt-code-bg: #eef0ea;
+    --tt-code-text: #4e574d;
+    --tt-pre-bg: #20252a;
+    --tt-pre-text: #e7ece8;
+    --tt-pre-button: #30373d;
+    --tt-pre-button-border: #495057;
+    --tt-tip-bg: #f1f6ee;
+    --tt-tip-line: #9ab38b;
+    --tt-tip-text: #687b60;
+    --tt-overlay-dark: #20252a;
+
+    /* ---- 间距阶梯（4 的倍数） ---- */
+    --tt-s1: 4px;
+    --tt-s2: 8px;
+    --tt-s3: 12px;
+    --tt-s4: 16px;
+    --tt-s5: 24px;
+    --tt-s6: 32px;
+
+    /* ---- 字号阶梯 ---- */
+    --tt-fs-xs: 11px;
+    --tt-fs-sm: 13px;
+    --tt-fs-md: 15px;
+    --tt-fs-base: 15px;
+    --tt-fs-lg: 17px;
+    --tt-fs-hero: 32px;
+
+    /* ---- 圆角：三档 + 胶囊 ---- */
+    --tt-radius-sm: 8px;
+    --tt-radius: 15px;      /* test 的主圆角，卡片 / 面板 / Hero 统一用它 */
+    --tt-radius-md: 10px;
+    /* --tt-radius-lg 与 --tt-radius 数值相同（都是 15px），
+     * 但移动端目录抽屉确实单独引用了它（希望抽屉圆角能独立调），保留。 */
+    --tt-radius-lg: 15px;
+    --tt-radius-pill: 30px;
+
+    /* 尺寸 */
+    --tt-header-h: 68px;
+    --tt-sidebar-w: 260px;
+    --tt-toc-w: 190px;
+    --tt-container: 1240px;
+    --tt-read-w: 704px;
+    /* 列表卡片缩略图宽度：卡片栅格列与图片宽度共用一个值，
+     * 手机上收窄也只需要改这一处 */
+    --tt-thumb-w: 160px;
+    --tt-avatar-grad: linear-gradient(135deg, #8fbd78, #668b68);
+
+    /* 阴影 */
+    --tt-shadow: 0 8px 28px rgba(34, 48, 35, .045);
+    --tt-shadow-lg: 0 14px 38px rgba(34, 48, 35, .1);
+
+    /* ---- 动效 ---- */
+    --tt-ease: cubic-bezier(.4, 0, .2, 1);
+    --tt-dur: .2s;
+
+    /* ---- 悬浮球（移动端目录 / 回到顶部） ---- */
+    --tt-fab-size: 44px;
+    --tt-fab-bg: #31583f;
+    --tt-fab-hover: #244632;
+    --tt-fab-fg: #fff;
+    --tt-fab-border: #9bb9a0;
+    --tt-fab-gap: 8px;
+    --tt-fab-right: 15px;
+    --tt-fab-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+
+    /* ---- 页头按钮的毛玻璃 ----
+     * 只作用在页头那些圆形按钮 / 胶囊 / 登录按钮上：
+     * 背景压到半透明，backdrop-filter 把按钮背后的内容糊开，
+     * 描边用 --tt-glass-border 保住轮廓（纯透明底 + 模糊会让按钮「消失」）。 */
+    --tt-blur-btn: 14px;
+    --tt-glass-bg: rgba(255, 255, 255, .38);
+    --tt-glass-bg-hover: rgba(255, 255, 255, .72);
+    --tt-glass-border: rgba(255, 255, 255, .58);
+    --tt-glass-border-soft: rgba(32, 37, 31, .06);
+
+    color-scheme: light;
+}
+
+/* ============================================================
+ * 1. 深色模式
+ * ------------------------------------------------------------
+ * 只覆盖令牌——所有组件规则在 light 下写好一次即可。
+ * 触发条件两条：手动 data-theme="dark"，或系统偏好暗色且用户没手动选浅色。
+ * ============================================================ */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --tt-brand: #8fbd78;
+    --tt-brand-hover: #a8c9a0;
+    --tt-brand-soft: #2c3a2d;
+    --tt-brand-soft-2: #2a352b;
+    --tt-brand-ink: #a8c5a4;
+    --tt-brand-light: #93bb84;
+
+    --tt-bg: #171b18;
+    --tt-surface: #202622;
+    --tt-surface-2: #252c26;
+    --tt-surface-3: #2a322b;
+    --tt-text: #e8eee7;
+    --tt-text-2: #cbd5c9;
+    --tt-text-3: #9ca79b;
+    --tt-text-4: #8b958a;
+    --tt-border: #303a31;
+    --tt-border-2: #2c3530;
+    --tt-border-3: #2a332c;
+    /* 深色下原先是「实心 1px 边框」，表格看着像一张网格图；
+     * 改成只用横线，线色比卡片底亮一档即可分层 */
+    --tt-table-line: #333d34;
+    --tt-table-head-bg: #262e27;
+    --tt-table-stripe: #232a24;
+
+    --tt-code-bg: #2a322b;
+    --tt-code-text: #cfd9cc;
+    --tt-pre-bg: #111619;
+    --tt-pre-text: #e7ece8;
+    --tt-tip-bg: #263024;
+    --tt-tip-line: #6c8a63;
+    --tt-tip-text: #a9bda2;
+    --tt-overlay-dark: #111619;
+
+    /* 页头按钮毛玻璃：深色下不能用白底，改成一层极淡的亮膜 + 更亮的描边 */
+    --tt-glass-bg: rgba(255, 255, 255, .06);
+    --tt-glass-bg-hover: rgba(255, 255, 255, .13);
+    --tt-glass-border: rgba(255, 255, 255, .09);
+    --tt-glass-border-soft: rgba(255, 255, 255, .16);
+
+    --tt-shadow: 0 8px 28px rgba(0, 0, 0, .2);
+    --tt-shadow-lg: 0 14px 38px rgba(0, 0, 0, .3);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --tt-brand: #8fbd78;
+        --tt-brand-hover: #a8c9a0;
+        --tt-brand-soft: #2c3a2d;
+        --tt-brand-soft-2: #2a352b;
+        --tt-brand-ink: #a8c5a4;
+        --tt-brand-light: #93bb84;
+
+        --tt-bg: #171b18;
+        --tt-surface: #202622;
+        --tt-surface-2: #252c26;
+        --tt-surface-3: #2a322b;
+        --tt-text: #e8eee7;
+        --tt-text-2: #cbd5c9;
+        --tt-text-3: #9ca79b;
+        --tt-text-4: #8b958a;
+        --tt-border: #303a31;
+        --tt-border-2: #2c3530;
+        --tt-border-3: #2a332c;
+
+        --tt-table-line: #333d34;
+        --tt-table-head-bg: #262e27;
+        --tt-table-stripe: #232a24;
+
+        --tt-code-bg: #2a322b;
+        --tt-code-text: #cfd9cc;
+        --tt-pre-bg: #111619;
+        --tt-pre-text: #e7ece8;
+        --tt-tip-bg: #263024;
+        --tt-tip-line: #6c8a63;
+        --tt-tip-text: #a9bda2;
+        --tt-overlay-dark: #111619;
+
+        --tt-glass-bg: rgba(255, 255, 255, .06);
+        --tt-glass-bg-hover: rgba(255, 255, 255, .13);
+        --tt-glass-border: rgba(255, 255, 255, .09);
+        --tt-glass-border-soft: rgba(255, 255, 255, .16);
+
+            --tt-shadow: 0 8px 28px rgba(0, 0, 0, .2);
+        --tt-shadow-lg: 0 14px 38px rgba(0, 0, 0, .3);
+    }
+}
+
+/* ============================================================
+ * 2. 基础重置
+ * ============================================================ */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+    scroll-behavior: smooth;
+    /* 锚点跳转留出粘性页头的高度，否则标题会被压在页头下面 */
+    scroll-padding-top: calc(var(--tt-header-h) + 22px);
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--tt-bg);
+    color: var(--tt-text);
+    font: var(--tt-fs-md)/1.75 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color var(--tt-dur) var(--tt-ease), color var(--tt-dur) var(--tt-ease);
+}
+
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--tt-brand-ink); }
+
+img { max-width: 100%; height: auto; border: 0; }
+
+ul, ol { margin: 0; padding: 0; list-style: none; }
+
+input, button, textarea, select {
+    font: inherit;
+    color: inherit;
+}
+
+button { cursor: pointer; }
+
+:focus-visible {
+    outline: 2px solid var(--tt-brand);
+    outline-offset: 2px;
+}
+
+[hidden] { display: none !important; }
+
+/* 无障碍：键盘用户可直达正文 */
+.tt-skip-link {
+    position: fixed;
+    top: -60px;
+    left: 16px;
+    z-index: 2000;
+    padding: 9px 16px;
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-text);
+    color: var(--tt-surface);
+    font-size: var(--tt-fs-sm);
+    transition: top var(--tt-dur) var(--tt-ease);
+}
+.tt-skip-link:focus { top: 12px; color: var(--tt-surface); }
+
+/* 通用按钮：主按钮（品牌绿胶囊）+ 幽灵（白底描边胶囊） */
+.tt-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 19px;
+    border: 0;
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-brand);
+    color: #fff;
+    font-size: var(--tt-fs-sm);
+    font-weight: 500;
+    box-shadow: 0 4px 12px rgba(75, 119, 78, .16);
+    transition: background-color var(--tt-dur) var(--tt-ease), transform var(--tt-dur) var(--tt-ease);
+}
+.tt-btn:hover { background: var(--tt-brand-hover); color: #fff; }
+.tt-btn:active { transform: scale(.98); }
+
+.tt-btn-ghost {
+    background: var(--tt-surface);
+    color: var(--tt-text-2);
+    box-shadow: inset 0 0 0 1px var(--tt-border);
+}
+.tt-btn-ghost:hover { background: var(--tt-surface-3); color: var(--tt-brand-ink); }
+
+/* 空状态提示（小工具 / 评论 / 微语共用，side.php 靠这两个类判断「空壳」） */
+.tt-empty-tip,
+.tt-twitter-empty {
+    display: block;
+    padding: var(--tt-s2) 0;
+    color: var(--tt-text-4);
+    font-size: var(--tt-fs-sm);
+}
+
+/* ============================================================
+ * 3. 页头
+ * ------------------------------------------------------------
+ * test 的页头：68px 白条 + 底部 1px 极淡线 + 背后模糊；
+ * 左侧 2×2 彩色方块 logo，导航「首页 / 分类 / 自定义」，
+ * 右侧胶囊搜索 + 圆形图标按钮 + 圆角按钮。
+ *
+ * 头部的毛玻璃做两层：
+ *   · 条本身 backdrop-filter 把滚动经过的正文糊开；
+ *   · 里面的按钮 / 搜索胶囊自己再叠一层更浓的毛玻璃（见 --tt-blur-btn）。
+ * 两层不能省：条那层只糊到「条内部之后」，按钮自己那层才让按钮看起来是玻璃珠。
+ * ============================================================ */
+.tt-header {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    background: var(--tt-surface);
+    background: color-mix(in srgb, var(--tt-surface) 86%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(14px);
+    backdrop-filter: saturate(180%) blur(14px);
+    border-bottom: 1px solid var(--tt-border);
+    transition: background-color var(--tt-dur) var(--tt-ease), border-color var(--tt-dur) var(--tt-ease);
+}
+
+@supports not (backdrop-filter: blur(2px)) {
+    .tt-header { background: var(--tt-surface); }
+}
+
+.tt-header-inner {
+    max-width: var(--tt-container);
+    height: var(--tt-header-h);
+    margin: 0 auto;
+    padding: 0 var(--tt-s5);
+    display: flex;
+    align-items: center;
+    gap: 34px;
+}
+
+/* ---- 品牌 ---- */
+.tt-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 19px;
+    font-weight: 750;
+    letter-spacing: -.5px;
+    white-space: nowrap;
+    color: var(--tt-text);
+    flex-shrink: 0;
+}
+.tt-logo:hover { color: var(--tt-text); }
+
+/* 2×2 彩色方块：整个 logo 的存在感全靠它，所以斜切一点，别做成规整的九宫格 */
+.tt-logo-mark {
+    width: 27px;
+    height: 27px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 3px;
+    transform: rotate(-12deg);
+    flex-shrink: 0;
+}
+.tt-logo-mark i {
+    display: block;
+    border-radius: 5px;
+    background: var(--tt-mark-1);
+}
+.tt-logo-mark i:nth-child(2) { background: var(--tt-mark-2); }
+.tt-logo-mark i:nth-child(3) { background: var(--tt-mark-3); }
+.tt-logo-mark i:nth-child(4) { background: var(--tt-mark-4); }
+
+/* 图片 logo：把高度钉在 27px，和不带图时的方块 logo 视觉重量一致 */
+.tt-logo img.tt-logo-img {
+    height: 27px;
+    width: auto;
+    border-radius: 7px;
+    display: block;
+    object-fit: contain;
+}
+.tt-logo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tt-logo { max-width: min(260px, 40%); }
+.tt-logo-img { max-width: 70px; }
+.tt-icon-btn, .tt-user-btn { color: var(--tt-text-2); }
+
+/* ---- 主导航 ---- */
+.tt-nav {
+    display: flex;
+    align-items: center;
+    gap: 27px;
+    min-width: 0;
+    color: var(--tt-text-2);
+    font-size: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+.tt-nav::-webkit-scrollbar { display: none; }
+
+.tt-nav a {
+    height: var(--tt-header-h);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    white-space: nowrap;
+    transition: color var(--tt-dur) var(--tt-ease);
+}
+.tt-nav a .tt-nav-ico {
+    display: inline-flex;
+    opacity: .5;
+    transition: opacity var(--tt-dur) var(--tt-ease);
+}
+.tt-nav a:hover { color: var(--tt-brand-ink); }
+.tt-nav a:hover .tt-nav-ico { opacity: .9; }
+.tt-nav a.active { color: var(--tt-brand-ink); }
+.tt-nav a.active .tt-nav-ico { opacity: 1; }
+.tt-nav a.active::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--tt-brand);
+}
+
+/* ---- 页头搜索（胶囊）----
+ * 与右侧圆钮同一套毛玻璃：半透明底 + backdrop-filter + 细描边 */
+.tt-search {
+    width: 205px;
+    height: 37px;
+    margin-left: auto;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--tt-surface-3);
+    background: var(--tt-glass-bg);
+    -webkit-backdrop-filter: saturate(180%) blur(var(--tt-blur-btn));
+    backdrop-filter: saturate(180%) blur(var(--tt-blur-btn));
+    border: 1px solid var(--tt-glass-border);
+    border-radius: var(--tt-radius-pill);
+    transition: border-color var(--tt-dur) var(--tt-ease), background-color var(--tt-dur) var(--tt-ease);
+}
+.tt-search:focus-within { border-color: var(--tt-brand); background: var(--tt-glass-bg-hover); }
+.tt-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: var(--tt-fs-sm);
+    color: var(--tt-text);
+}
+.tt-search input::placeholder { color: var(--tt-text-4); }
+.tt-search button {
+    border: 0;
+    background: none;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    color: var(--tt-text-3);
+    transition: color var(--tt-dur) var(--tt-ease);
+}
+.tt-search button:hover { color: var(--tt-brand-ink); }
+
+/* ---- 右侧按钮组 ---- */
+.tt-user {
+    display: flex;
+    align-items: center;
+    gap: var(--tt-s2);
+    flex-shrink: 0;
+}
+
+/* 圆形图标按钮（主题切换 / 移动端搜索 / 移动端菜单）
+ * 毛玻璃：背景半透明 + backdrop-filter，页头滚动时按钮背后的文章内容会被糊开，
+ * 按钮边缘补一层细描边，糊开后轮廓才不会丢。 */
+.tt-icon-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--tt-glass-border);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--tt-surface-3);
+    background: var(--tt-glass-bg);
+    -webkit-backdrop-filter: saturate(180%) blur(var(--tt-blur-btn));
+    backdrop-filter: saturate(180%) blur(var(--tt-blur-btn));
+    color: #555e54;
+    transition: background-color var(--tt-dur) var(--tt-ease), color var(--tt-dur) var(--tt-ease), border-color var(--tt-dur) var(--tt-ease), box-shadow var(--tt-dur) var(--tt-ease);
+}
+.tt-icon-btn:hover {
+    background: var(--tt-glass-bg-hover);
+    border-color: var(--tt-brand-soft-2);
+    color: var(--tt-brand-ink);
+    box-shadow: 0 4px 14px rgba(34, 48, 35, .06);
+}
+.tt-icon-btn:active { transform: scale(.96); }
+
+/* 太阳 / 月亮按当前主题显隐：浅色显示月亮（点了变深色），深色显示太阳 */
+.tt-icon-sun { display: none; }
+.tt-icon-moon { display: block; }
+:root[data-theme="dark"] .tt-icon-sun { display: block; }
+:root[data-theme="dark"] .tt-icon-moon { display: none; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .tt-icon-sun { display: block; }
+    :root:not([data-theme="light"]) .tt-icon-moon { display: none; }
+}
+
+/* 文字按钮（管理后台 / 登录）
+ * 非登录态这个是品牌绿实心块（见下一条），勾玻璃质感会把绿色压灰，所以只给
+ * 「已登录 → 管理后台」这种次要按钮套玻璃。 */
+.tt-user-btn {
+    height: 36px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--tt-glass-border);
+    border-radius: 22px;
+    font-size: var(--tt-fs-sm);
+    background: var(--tt-surface-3);
+    background: var(--tt-glass-bg);
+    -webkit-backdrop-filter: saturate(180%) blur(var(--tt-blur-btn));
+    backdrop-filter: saturate(180%) blur(var(--tt-blur-btn));
+    color: #555e54;
+    transition: background-color var(--tt-dur) var(--tt-ease), color var(--tt-dur) var(--tt-ease), border-color var(--tt-dur) var(--tt-ease);
+}
+.tt-user-btn:hover { background: var(--tt-glass-bg-hover); border-color: var(--tt-glass-border-soft); color: var(--tt-brand-ink); }
+
+/* 登录 / 管理后台按钮用品牌色实心：页头唯一的高饱和块，指向「进站」这个动作
+ * 实心块不做半透明，只给一层薄玻璃高光（内阴影），保证绿色纯度不被背景吃掉 */
+.tt-user-btn.tt-user-login {
+    background: var(--tt-brand);
+    border-color: transparent;
+    color: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 4px 12px rgba(75, 119, 78, .18);
+}
+.tt-user-btn.tt-user-login:hover { background: var(--tt-brand-hover); color: #fff; }
+.tt-user-btn.tt-user-login:active { transform: scale(.98); }
+
+/* 移动端专用按钮，桌面隐藏 */
+.tt-search-toggle,
+.tt-menu-toggle { display: none; }
+
+/* ---- 移动端搜索面板 ---- */
+.tt-search-panel {
+    border-top: 1px solid var(--tt-border-3);
+    background: var(--tt-surface);
+    padding: var(--tt-s3) var(--tt-s4);
+}
+.tt-search-panel[hidden] { display: none; }
+.tt-search-panel-form {
+    display: flex;
+    gap: var(--tt-s2);
+    align-items: center;
+}
+.tt-search-panel-form input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    padding: 0 14px;
+    border: 1px solid var(--tt-border-2);
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-surface-3);
+    font-size: var(--tt-fs-sm);
+    outline: 0;
+}
+.tt-search-panel-form input:focus { border-color: var(--tt-brand); background: var(--tt-surface); }
+.tt-search-panel-form button {
+    height: 38px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-brand);
+    color: #fff;
+    font-size: var(--tt-fs-sm);
+}
+.tt-search-panel-form button:hover { background: var(--tt-brand-hover); }
+
+.tt-nav > .tt-nav-account { display: none; }
+
+/* ============================================================
+ * 4. 页面主框架
+ * ------------------------------------------------------------
+ * 首页 / 列表页：内容列 + 260px 侧栏；
+ * 文章页：190px 目录 + 正文 + 240px 侧栏（三栏，见 §7）。
+ * ============================================================ */
+.tt-main {
+    max-width: var(--tt-container);
+    width: 100%;
+    margin: 30px auto 54px;
+    padding: 0 var(--tt-s5);
+    display: flex;
+    gap: var(--tt-s5);
+    align-items: flex-start;
+    flex: 1 0 auto;
+}
+
+.tt-content { flex: 1; min-width: 0; max-width: 100%; }
+
+.tt-sidebar {
+    width: var(--tt-sidebar-w);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--tt-s4);
+}
+
+/* 侧栏吸附：只吸到「和正文一样高」为止的简化做法——自身滚动，不撑破页面 */
+.tt-sidebar-sticky {
+    position: sticky;
+    top: calc(var(--tt-header-h) + 18px);
+    max-height: calc(100vh - var(--tt-header-h) - 36px);
+    overflow-y: auto;
+    padding-right: 2px;
+}
+.tt-sidebar-sticky::-webkit-scrollbar { width: 4px; }
+.tt-sidebar-sticky::-webkit-scrollbar-thumb {
+    background: var(--tt-border);
+    border-radius: 4px;
+}
+
+/* ============================================================
+ * 5. 首页 Hero
+ * ============================================================ */
+.tt-hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 220px;
+    padding: 38px 42px;
+    margin-bottom: var(--tt-s5);
+    display: flex;
+    align-items: center;
+    border-radius: var(--tt-radius);
+    isolation: isolate;
+    background: linear-gradient(135deg, #f2f5ed, #e7efdf 60%, #f6f7f4);
+    box-shadow: var(--tt-shadow);
+}
+
+.tt-hero-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 52%;
+    z-index: -2;
+}
+
+/* 遮罩两层用途：有图时压左边保住文字对比度，无图时它就是背景本身 */
+.tt-hero-veil {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(242, 245, 237, .9), rgba(242, 245, 237, .55) 52%, rgba(242, 245, 237, .04));
+}
+.tt-hero-img .tt-hero-veil {
+    background: linear-gradient(90deg, rgba(242, 245, 237, .96), rgba(242, 245, 237, .72) 46%, rgba(242, 245, 237, .05));
+}
+:root[data-theme="dark"] .tt-hero { background: linear-gradient(135deg, #22301f, #1c2620 60%, #171b18); }
+:root[data-theme="dark"] .tt-hero-veil,
+:root[data-theme="dark"] .tt-hero-img .tt-hero-veil {
+    background: linear-gradient(90deg, rgba(23, 27, 24, .94), rgba(23, 27, 24, .55) 50%, rgba(23, 27, 24, .08));
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .tt-hero { background: linear-gradient(135deg, #22301f, #1c2620 60%, #171b18); }
+    :root:not([data-theme="light"]) .tt-hero-veil,
+    :root:not([data-theme="light"]) .tt-hero-img .tt-hero-veil {
+        background: linear-gradient(90deg, rgba(23, 27, 24, .94), rgba(23, 27, 24, .55) 50%, rgba(23, 27, 24, .08));
+    }
+}
+
+.tt-hero-inner { max-width: 100%; }
+
+.tt-hero-title {
+    margin: 0 0 9px;
+    font-size: var(--tt-fs-hero);
+    line-height: 1.35;
+    font-weight: 750;
+    letter-spacing: .3px;
+    color: var(--tt-text);
+}
+
+.tt-hero-sub {
+    margin: 0 0 20px;
+    font-size: var(--tt-fs-md);
+    line-height: 1.7;
+    color: #626c61;
+    max-width: 460px;
+}
+:root[data-theme="dark"] .tt-hero-sub { color: var(--tt-text-3); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .tt-hero-sub { color: var(--tt-text-3); }
+}
+
+.tt-hero-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 19px;
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-brand);
+    color: #fff;
+    font-size: var(--tt-fs-sm);
+    font-weight: 500;
+    box-shadow: 0 4px 12px rgba(75, 119, 78, .16);
+    transition: background-color var(--tt-dur) var(--tt-ease), transform var(--tt-dur) var(--tt-ease);
+}
+.tt-hero-btn:hover { background: var(--tt-brand-hover); color: #fff; }
+.tt-hero-btn:active { transform: scale(.98); }
+
+/* 区块标题行（test 的 section-head）：17px 粗标题 + 左侧 3px 品牌色竖条 */
+.tt-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tt-s3);
+    margin: 26px 0 14px;
+}
+.tt-section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: var(--tt-fs-lg);
+    font-weight: 750;
+    letter-spacing: -.1px;
+    color: var(--tt-text);
+}
+.tt-section-title::before {
+    content: "";
+    width: 3px;
+    height: 17px;
+    border-radius: 3px;
+    background: var(--tt-brand);
+}
+.tt-section-more { font-size: 12px; color: var(--tt-text-3); white-space: nowrap; }
+.tt-section-more:hover { color: var(--tt-brand-ink); }
+
+/* ============================================================
+ * 6. 首页信息流卡片
+ * ------------------------------------------------------------
+ * test 的卡片是一个整体白卡（圆角 15px + 极淡阴影），卡片之间用 1px 线分隔，
+ * 单卡内部是「左 160×105 缩略图 + 右标题/摘要/元信息」两栏。
+ * 上一版把卡片拆成无背景的一行一行，白卡消失了，视觉上「没有容器」——这次贴回白卡。
+ * ============================================================ */
+.tt-feed {
+    background: var(--tt-surface);
+    border-radius: var(--tt-radius);
+    box-shadow: var(--tt-shadow);
+    padding: var(--tt-s2) 20px;
+}
+
+.tt-card {
+    display: grid;
+    grid-template-columns: var(--tt-thumb-w) minmax(0, 1fr);
+    gap: 18px;
+    /* 【左图右字的对齐基线：图竖跨整行（stretch），不是 start】
+     * v15 这里写的是 align-items: start，同时又给 .tt-card-thumb 加了
+     * align-self: stretch —— 但 align-self 会把这一列拉成整行高，行本身却只由
+     * 文字列撑开：图的顶边贴标题首行、底边停在元信息末行，比例被拉成长条
+     * （桌面端 160 宽的图被拉成 160×132，手机上 86 宽的图被 max-height 截成
+     * 86×82 近乎方块），cover 裁切后只剩中间一条细长画面 ——
+     * 这就是「首页预览图看着怪」的根源：不是图坏了，是图被拉变形了。
+     * 现在：栅格保持 stretch（图列 = 内容行高），图本身锁 160/105 比例，
+     * 高度随宽度走、宽度随列宽走（占满列、不变形），再用 margin-block: auto
+     * 在行内做垂直居中 —— 图比文字矮时居中、比文字高时自动压回比例高度。 */
+    align-items: stretch;
+    padding: var(--tt-s4) 0;
+    border-bottom: 1px solid var(--tt-border);
+    cursor: pointer;
+    transition: opacity var(--tt-dur) var(--tt-ease);
+}
+.tt-card:last-child { border-bottom: 0; }
+.tt-card + .tt-card { margin-top: 0; }
+.tt-card:hover .tt-card-title a { color: var(--tt-brand-ink); }
+
+.tt-card:focus-within .tt-card-title a { color: var(--tt-brand-ink); }
+.tt-card a:focus-visible { outline: 2px solid var(--tt-brand-ink); outline-offset: 3px; }
+
+/* 缩略图
+ * 【为什么把写死的 160×105 换成令牌 + aspect-ratio】
+ *   160×105 是 1.52:1，跟卡片里标题 + 摘要 + 元信息三行的实际高度经常对不上：
+ *   标题两行时文字列比图高，标题一行时文字列比图矮。
+ *   现在：
+ *     · 宽度走令牌 --tt-thumb-w（窄屏只改一处就能收窄）；
+ *     · 宽度撑满栅格列（justify-self: stretch）；
+ *     · 高度由 aspect-ratio: 160/105 从宽度反推，绝不被行高拉长；
+ *     · margin-block: auto 在行内垂直居中，不再强行顶到标题、底到元信息。
+ *   图片本身 object-fit: cover，比例不同也不会变形。
+ */
+.tt-card-thumb {
+    display: block;
+    width: 100%;
+    justify-self: stretch;
+    height: auto;
+    aspect-ratio: 160 / 105;
+    overflow: hidden;
+    border-radius: 9px;
+    background: #e8ece4;
+    flex-shrink: 0;
+    /* 悬停放大是 scale(1.04)，容器按住溢出，别让图片顶出圆角 */
+    position: relative;
+    /* 【和文字列对齐】图列在栅格里是 stretch（列 = 行高），但图不跟着拉伸：
+     * margin-block: auto 让这块 160/105 的图在行高里上下居中。
+     * v15 的 align-self: stretch + max-height 会先把图拉长、再截断，
+     * 结果桌面 160×132、手机 86×82，比例全毁 —— 那条路不要再走。 */
+    align-self: center;
+    margin-block: auto;
+}
+:root[data-theme="dark"] .tt-card-thumb,
+:root[data-theme="dark"] .tt-gallery img { background: var(--tt-surface-3); }
+
+.tt-card-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+    transition: transform .35s var(--tt-ease);
+}
+
+.tt-card:hover .tt-card-thumb img { transform: scale(1.04); }
+
+.tt-card-horizontal { grid-template-columns: var(--tt-thumb-w) minmax(0, 1fr); }
+.tt-card-horizontal .tt-card-body { min-width: 0; }
+
+/* 纯文字卡片：没有缩略图时不保留那一列，否则标题会被挤到右边 */
+.tt-card-text { display: block; grid-template-columns: none; grid-template-areas: none; }
+
+/* 大图卡片：标题 → 封面 → 摘要 → 元信息，纵向排 */
+.tt-card-large { display: block; grid-template-columns: none; }
+.tt-card-large .tt-card-thumb {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    margin-bottom: var(--tt-s3);
+}
+.tt-card-large .tt-card-title { margin-bottom: var(--tt-s2); }
+
+/* 图集卡片：标题 → 三图 1:1 网格 → 元信息 */
+.tt-card-gallery { display: block; grid-template-columns: none; }
+.tt-card-gallery .tt-card-title { margin-bottom: var(--tt-s3); }
+.tt-gallery {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--tt-s2);
+    margin-bottom: var(--tt-s3);
+}
+.tt-gallery img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 9px;
+    display: block;
+    background: #e8ece4;
+}
+
+/* 标题 + 分类徽章
+ * 标题与摘要之间原来只有 5px + 摘要 9px，两个字号差 4px 的情况下，
+ * 视觉上标题和摘要挤成一坨，读者分不清哪里是「标题结束」。
+ * 现在：标题下 8px、摘要上 0，靠 8px 这一条明显的缝把两者分开；
+ * 同时摘要压到 --tt-text-3 灰一档，让「标题黑、摘要灰」的层次更明确。 */
+.tt-card-title {
+    margin: 0 0 8px;
+    font-size: var(--tt-fs-lg);
+    font-weight: 720;
+    line-height: 1.45;
+    letter-spacing: -.1px;
+    color: var(--tt-text);
+}
+.tt-card-title a { color: inherit; }
+.tt-card-title a:hover { color: var(--tt-brand-ink); }
+
+/* 分隔线卡片的摘要：二手信息，压灰一档，行高略收紧（短文本不需要 1.65 那么松） */
+.tt-card-excerpt {
+    margin: 0 0 10px;
+    font-size: 13px;
+    line-height: 1.68;
+    color: var(--tt-text-3);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+/* 摘要与标题的关系要近、与元信息要远，否则「摘要 + 日期」会被读成一组 */
+.tt-card-title + .tt-card-excerpt { margin-top: 0; }
+.tt-card-excerpt + .tt-card-meta { margin-top: 12px; }
+
+/* 元信息行：日期 / 分类 / 阅读数，11px 灰字，图标用 SVG 描边 */
+.tt-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 15px;
+    color: var(--tt-text-4);
+    font-size: var(--tt-fs-xs);
+}
+.tt-card-meta > * {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.tt-card-meta svg { opacity: .8; flex-shrink: 0; }
+.tt-card-meta .tt-tag,
+.tt-card-meta .tt-author { color: var(--tt-text-4); }
+.tt-card-meta .tt-tag a,
+.tt-card-meta .tt-author a { color: inherit; }
+.tt-card-meta .tt-tag a:hover { color: var(--tt-brand-ink); }
+
+/* 分类徽章：绿色浅底胶囊，跟在标题后面（test 里的「编程 / 数码 / 随笔」） */
+.tt-badge-cat,
+.tt-badge-top {
+    display: inline-block;
+    margin-left: 7px;
+    padding: 1px 8px;
+    border-radius: 20px;
+    background: var(--tt-brand-soft);
+    color: var(--tt-brand-ink);
+    font-size: var(--tt-fs-xs);
+    font-weight: 500;
+    line-height: 1.6;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+/* 置顶徽章用暖色，和分类徽章区分开，避免「置顶」被当成一个分类 */
+.tt-badge-top {
+    margin-left: 0;
+    margin-right: 6px;
+    background: #fdf3e0;
+    color: #a9742a;
+}
+:root[data-theme="dark"] .tt-badge-top { background: #3a3222; color: #d8ae6a; }
+
+/* 「编辑」标签：作者自己的操作入口，跟在元信息行末尾
+ * 原来它是 --tt-surface-3 浅灰胶囊 + 11px 灰字，
+ * 和正文行内代码 `ls` 的胶囊同色同尺寸，读者会把它当成正文里的命令参数。
+ * 改成「品牌淡底 + 品牌字」：一眼看出是可点的操作，而不是文中内容。
+ * 尺寸压到 10.5px，因为它现在挂在 12.5px 的注脚行里，不能比那行字还显眼。 */
+.tt-edit-link {
+    display: inline-block;
+    margin-left: 2px;
+    padding: 1px 7px;
+    border-radius: 20px;
+    background: var(--tt-brand-soft);
+    color: var(--tt-brand-ink);
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.6;
+    vertical-align: middle;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color var(--tt-dur) var(--tt-ease), color var(--tt-dur) var(--tt-ease);
+}
+.tt-edit-link:hover { background: var(--tt-brand); color: #fff; }
+
+/* 空列表 */
+.tt-empty {
+    background: var(--tt-surface);
+    border-radius: var(--tt-radius);
+    box-shadow: var(--tt-shadow);
+    padding: 56px 24px;
+    text-align: center;
+}
+.tt-empty-title { margin: 0 0 6px; font-size: var(--tt-fs-lg); font-weight: 700; }
+.tt-empty-sub { margin: 0 0 20px; font-size: var(--tt-fs-sm); color: var(--tt-text-3); }
+
+/* 分页 */
+.tt-pagination {
+    margin: var(--tt-s5) 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    font-size: var(--tt-fs-sm);
+    color: var(--tt-text-3);
+}
+.tt-pagination a,
+.tt-pagination span {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-surface);
+    box-shadow: inset 0 0 0 1px var(--tt-border);
+    transition: background-color var(--tt-dur) var(--tt-ease), color var(--tt-dur) var(--tt-ease);
+}
+.tt-pagination a:hover { background: var(--tt-brand-soft); color: var(--tt-brand-ink); }
+.tt-pagination .current,
+.tt-pagination span.current {
+    background: var(--tt-brand);
+    color: #fff;
+    box-shadow: none;
+}
+
+/* 面包屑 */
+.tt-breadcrumb {
+    margin: 0 0 var(--tt-s4);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--tt-fs-sm);
+    color: #a1a79e;
+}
+.tt-breadcrumb a { color: #a1a79e; }
+.tt-breadcrumb a:hover { color: var(--tt-brand-ink); }
+.tt-breadcrumb span { color: #c3c8bf; }
+
+/* ============================================================
+ * 7. 侧边栏小工具（白卡面板）
+ * ------------------------------------------------------------
+ * test 的侧栏是「个人资料 / 日历 / 分类」三张独立白卡：
+ * 圆角 15px、内边距 19px、12px 灰字小标题（全角留白，不加大写字母间距），
+ * 整块跟页面滚动。
+ * ============================================================ */
+.tt-widget {
+    background: var(--tt-surface);
+    border-radius: var(--tt-radius);
+    padding: 19px;
+    box-shadow: var(--tt-shadow);
+    transition: background-color var(--tt-dur) var(--tt-ease);
+}
+
+.tt-widget-title,
+.tt-sidebar .tt-widget .widget-title {
+    margin: 0 0 13px;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: .02em;
+    line-height: 1.4;
+    color: var(--tt-text-4);
+    text-transform: none;
+}
+
+/* ---- 个人资料卡 ---- */
+.tt-blogger-card { text-align: center; padding: 2px 0 4px; }
+
+.tt-blogger-card-avatar {
+    width: 70px;
+    height: 70px;
+    margin: 0 auto;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 4px solid #f3f5ef;
+    background: var(--tt-surface-3);
+    display: grid;
+    place-items: center;
+}
+.tt-blogger-card-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
+}
+.tt-blogger-card-avatar-default {
+    background: var(--tt-avatar-grad);
+    border-color: #f3f5ef;
+    color: #fff;
+    font-size: 24px;
+    font-weight: 600;
+}
+:root[data-theme="dark"] .tt-blogger-card-avatar { border-color: var(--tt-surface-2); }
+
+.tt-blogger-card-name {
+    margin: 8px 0 2px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--tt-text);
+}
+
+/* ---- 联系方式图标行 ----
+ * 【为什么用图标不用文字】
+ *   侧栏只有 240px，写 "GitHub / 微博 / 邮箱 / RSS" 一行放不下，
+ *   两行又比头像还高。图标 16px 一个，七八个也只是一行，
+ *   文字留在 title 和 aria-label 里给鼠标和读屏用。
+ *
+ * 【配色：默认用文字次级色，hover 才亮到品牌色】
+ *   这排图标的职责是"可用"，不该跟文章标题抢视觉权重。
+ *   一直用品牌色会让侧栏很吵。
+ */
+.tt-social {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin: 10px 0 4px;
+}
+.tt-social-link {
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--tt-border);
+    border-radius: 50%;
+    background: var(--tt-surface);
+    color: var(--tt-text-4);
+    cursor: pointer;
+    transition: color var(--tt-dur) var(--tt-ease),
+                border-color var(--tt-dur) var(--tt-ease),
+                background-color var(--tt-dur) var(--tt-ease);
+}
+.tt-social-link:hover,
+.tt-social-link:focus-visible {
+    color: var(--tt-brand-ink);
+    border-color: var(--tt-brand-ink);
+    background: var(--tt-brand-soft);
+}
+.tt-social-link svg { display: block; }
+
+/* 暗色模式下边框太亮会像一排白圈，压暗一档 */
+:root[data-theme="dark"] .tt-social-link { border-color: var(--tt-surface-2); }
+
+.tt-blogger-card-des {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--tt-text-3);
+}
+
+/* ---- 日历卡 ---- */
+.tt-cal-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 13px;
+    font-size: var(--tt-fs-sm);
+}
+.tt-cal-label { font-weight: 600; color: var(--tt-text); }
+.tt-cal-nav .tt-cal-arrow {
+    border: 0;
+    background: none;
+    padding: 0 4px;
+    color: #92998f;
+    font-size: 18px;
+    line-height: 1;
+    transition: color var(--tt-dur) var(--tt-ease);
+}
+.tt-cal-nav .tt-cal-arrow:hover { color: var(--tt-brand-ink); }
+
+.tt-cal-head,
+.tt-cal-body {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 7px;
+    text-align: center;
+}
+.tt-cal-head {
+    margin-bottom: 7px;
+    font-size: 10px;
+    color: #adb3aa;
+}
+.tt-cal-head span { display: grid; place-items: center; height: 20px; }
+
+.tt-cal-day,
+.tt-cal-empty {
+    position: relative;
+    height: 25px;
+    display: grid;
+    place-items: center;
+    font-size: var(--tt-fs-xs);
+    color: #81897e;
+    border-radius: 50%;
+}
+.tt-cal-day a { color: inherit; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; }
+.tt-cal-day a:hover { background: var(--tt-brand-soft); color: var(--tt-brand-ink); }
+
+/* 有文章的日子：数字保留，下面点一个小圆点，不抢「今天」的实心圆 */
+.tt-cal-haspost { color: var(--tt-text); font-weight: 600; }
+.tt-cal-haspost::after {
+    content: "";
+    position: absolute;
+    bottom: 1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--tt-brand);
+}
+
+.tt-cal-today {
+    background: var(--tt-brand);
+    color: #fff;
+    font-weight: 600;
+}
+.tt-cal-today a { color: #fff; }
+.tt-cal-today a:hover { background: var(--tt-brand-hover); color: #fff; }
+.tt-cal-today::after { background: #fff; }
+
+/* 老式 table 日历（若有第三方小工具输出）也统一观感 */
+.tt-sidebar .tt-widget #calendar { width: 100%; border-collapse: collapse; font-size: var(--tt-fs-xs); }
+.tt-sidebar .tt-widget #calendar th { color: var(--tt-text-4); font-weight: 400; padding: 4px 0; }
+.tt-sidebar .tt-widget #calendar td { text-align: center; padding: 3px 0; }
+.tt-sidebar .tt-widget #calendar td a { color: var(--tt-brand-ink); }
+
+/* ---- 分类卡 ---- */
+.tt-widget-list { display: grid; gap: 10px; font-size: var(--tt-fs-sm); }
+.tt-widget-list li { border: 0; padding: 0; }
+.tt-widget-list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: #697166;
+    transition: color var(--tt-dur) var(--tt-ease);
+}
+.tt-widget-list a:hover { color: var(--tt-brand-ink); }
+.tt-widget-list .tt-count { color: var(--tt-text-4); font-size: var(--tt-fs-xs); }
+
+/* 热门排行 */
+.tt-hot-list { display: grid; gap: 11px; font-size: var(--tt-fs-sm); }
+.tt-hot-list li { display: flex; align-items: flex-start; gap: 9px; }
+.tt-hot-num {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin-top: 3px;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    background: var(--tt-surface-3);
+    color: var(--tt-text-3);
+    font-size: 10px;
+    font-weight: 600;
+}
+.tt-hot-num.top { background: var(--tt-brand-soft); color: var(--tt-brand-ink); }
+.tt-hot-title {
+    color: var(--tt-text-2);
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.tt-hot-title:hover { color: var(--tt-brand-ink); }
+
+/* 圆点列表（随机推荐 / 最新文章 / 归档） */
+.tt-dot-list { gap: 9px; }
+.tt-dot-list li { position: relative; }
+.tt-dot-list a { justify-content: flex-start; gap: 8px; }
+.tt-dot-list a::before {
+    content: "";
+    flex-shrink: 0;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--tt-border);
+    transition: background-color var(--tt-dur) var(--tt-ease);
+}
+.tt-dot-list a:hover::before { background: var(--tt-brand); }
+
+/* 最新评论 */
+.tt-newcomm-list a { display: grid; gap: 2px; }
+.tt-newcomm-name { font-size: 12px; color: var(--tt-brand-ink); }
+.tt-newcomm-text {
+    font-size: 12px;
+    color: var(--tt-text-3);
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* 标签云 */
+.tt-article-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.tt-article-tags a,
+.tt-sidebar .tt-widget .tags a {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: var(--tt-brand-soft-2);
+    color: var(--tt-brand-ink);
+    font-size: var(--tt-fs-xs);
+    line-height: 1.7;
+    transition: background-color var(--tt-dur) var(--tt-ease), color var(--tt-dur) var(--tt-ease);
+}
+.tt-article-tags a:hover,
+.tt-sidebar .tt-widget .tags a:hover { background: var(--tt-brand-soft); color: var(--tt-brand-hover); }
+
+/* 侧栏搜索 */
+.tt-sidebar .tt-widget .search-form { display: flex; gap: 6px; }
+.tt-sidebar .tt-widget .search-form input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--tt-border-2);
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-surface-3);
+    outline: 0;
+    font-size: var(--tt-fs-sm);
+}
+.tt-sidebar .tt-widget .search-form input[type="submit"],
+.tt-widget-search-form button {
+    height: 36px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-brand);
+    color: #fff;
+    font-size: var(--tt-fs-sm);
+}
+.tt-sidebar .tt-widget .search-form input[type="submit"]:hover,
+.tt-widget-search-form button:hover { background: var(--tt-brand-hover); }
+
+.tt-archive-select {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--tt-border-2);
+    border-radius: var(--tt-radius-sm);
+    background: var(--tt-surface-3);
+    font-size: var(--tt-fs-sm);
+    outline: 0;
+}
+
+.tt-custom-widget { font-size: var(--tt-fs-sm); line-height: 1.8; color: var(--tt-text-2); }
+.tt-custom-widget img { border-radius: var(--tt-radius-sm); }
+
+/* 侧栏微语 */
+.tt-twitter-widget { display: grid; gap: var(--tt-s3); }
+.tt-twitter-item { padding: 0; border: 0; }
+.tt-twitter-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 5px;
+}
+.tt-twitter-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+.tt-twitter-avatar-default {
+    display: grid;
+    place-items: center;
+    background: var(--tt-avatar-grad);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+}
+.tt-twitter-name { font-size: 12px; font-weight: 600; color: var(--tt-text); }
+.tt-twitter-time { font-size: 11px; color: var(--tt-text-4); margin-left: auto; }
+.tt-twitter-content { font-size: var(--tt-fs-sm); line-height: 1.75; color: var(--tt-text-2); }
+.tt-twitter-img { margin-top: 7px; }
+.tt-twitter-img img { border-radius: var(--tt-radius-sm); display: block; }
+.tt-twitter-more { margin-top: var(--tt-s3); }
+.tt-twitter-more a { font-size: 12px; color: var(--tt-brand-ink); }
+
+/* ============================================================
+ * 8. 文章详情页（三栏）
+ * ------------------------------------------------------------
+ * 左：190px 吸顶目录（白卡）；
+ * 中：正文白卡（圆角 15px、内边距 34/38）；
+ * 右：240px 侧栏（与首页同一套小工具面板）。
+ * ≤1050px 收掉右栏，≤960px 收掉左栏改用悬浮球目录。
+ * ============================================================ */
+.tt-article-layout {
+    display: grid;
+    grid-template-columns: var(--tt-toc-w) minmax(0, 1fr) 240px;
+    gap: 20px;
+    align-items: start;
+    width: 100%;
+}
+
+.tt-main.tt-has-article-layout { display: block; }
+.tt-article-layout > .tt-sidebar { width: 100%; grid-column: 3; }
+.tt-article-layout > .tt-article-col { grid-column: 2; }
+.tt-article-layout:not(:has(> .tt-toc-panel:not([hidden]))) { grid-template-columns: minmax(0, 1fr) 240px; }
+.tt-article-layout:not(:has(> .tt-toc-panel:not([hidden]))) > .tt-article-col { grid-column: 1; }
+.tt-article-layout:not(:has(> .tt-toc-panel:not([hidden]))) > .tt-sidebar { grid-column: 2; }
+
+/* 正文列：卡片与外层间距由它自己承担，不再依赖 .tt-content 的 flex */
+.tt-article-col { min-width: 0; }
+.tt-article-col .tt-article { margin-bottom: 0; }
+
+/* ---- 左侧目录 ---- */
+.tt-toc-panel {
+    position: sticky;
+    top: calc(var(--tt-header-h) + 18px);
+    padding: 18px 15px;
+    max-height: calc(100vh - var(--tt-header-h) - 36px);
+    overflow-y: auto;
+}
+.tt-toc-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: var(--tt-s3);
+}
+.tt-toc-title {
+    font-size: var(--tt-fs-sm);
+    font-weight: 700;
+    color: var(--tt-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+.tt-toc-close {
+    display: none;
+    border: 0;
+    background: none;
+    color: var(--tt-text-4);
+    font-size: 16px;
+    padding: 0 2px;
+}
+.tt-toc-list { display: grid; gap: 3px; }
+.tt-toc-item { display: block; }
+.tt-toc-item {
+    display: block;
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #7d857b;
+    white-space: normal;
+    overflow: hidden;
+    text-overflow: clip;
+    transition: background-color var(--tt-dur) var(--tt-ease), color var(--tt-dur) var(--tt-ease);
+}
+.tt-toc-item:hover,
+.tt-toc-item.is-active {
+    background: var(--tt-brand-soft);
+    color: var(--tt-brand-ink);
+}
+.tt-toc-lv1 { padding-left: 8px; }
+.tt-toc-lv2 { padding-left: 16px; font-size: 11.5px; }
+.tt-toc-lv3 { padding-left: 24px; font-size: 11.5px; }
+.tt-toc-lv4 { padding-left: 32px; font-size: 11.5px; }
+
+/* ---- 正文卡 ---- */
+/* 左右 padding 38 → 46：正文列从 628 收到约 612px，15px 字号下约 40 字/行，
+ * 比原来 44~48 字更接近中文舒适区间。上下不变，卡片不会被撑高。 */
+.tt-article {
+    background: var(--tt-surface);
+    border-radius: var(--tt-radius);
+    padding: 34px 46px;
+    box-shadow: var(--tt-shadow);
+    min-width: 0;
+}
+
+.tt-article-header { margin-bottom: 0; }
+
+/* ---- 标题：全页唯一的重心 ----
+ * 【为什么是 34px / 760 / 1.3，而不是上一版的 26px】
+ *   上一版把标题收到 26px、字重降到 700，理由是「别和正文 h2 抢」——
+ *   但那个判断弄反了受害者：正文 h2 是 24px，它本来就不该和标题平起平坐。
+ *   缩标题 = 把唯一的重心往下压，同时正文 h2 相对变重，页面反而更平。
+ *
+ *   正确的做法是「把第二重的东西全部做轻，把标题提起来」：
+ *     标题  34px / 760  ← 提起来（+8px / +60 字重）
+ *     h2    22px / 700  ← 压下去（不受本规则影响，见下面的正文规则）
+ *     导语  14.5px / 400 无底色无竖线
+ *     署名  12px 灰
+ *   这样标题在字级、字重、留白三处同时领先，读者第一眼只能落在它身上。
+ *
+ *   行高 1.3：大标题单行时不能显得「漂浮」，中文长标题折行后上下两行要成块；
+ *   1.4 以上会让 34px 的标题散成两条。
+ *   letter-spacing 0：中文汉字本身是方块，负字距只会让标题「挤」，
+ *   大字号下的紧缩是西文字体的排版习惯，套在中文标题上会失去呼吸。 */
+.tt-article-title {
+    margin: 0 0 14px;
+    padding: 0;
+    font-size: 34px;
+    font-weight: 760;
+    line-height: 1.3;
+    letter-spacing: 0;
+    color: var(--tt-text);
+    /* 中文标题在两行时按块对齐，末行不居中——左对齐的第 2 行才跟第 1 行「同一块」 */
+    text-align: left;
+    text-wrap: balance;
+}
+
+/* ---- 标题行：标题 + 「编辑」 ----
+ * 「编辑」挂在标题右端（垂直居中于首行），不占元信息行的宽度。
+ * 桌面端标题常常只占半行，右侧空着正好放它；
+ * 手机端标题折成两行时，按钮跟首行同高、靠右，也不影响下面的元信息单行。
+ * 用 grid 两列：标题列 minmax(0,1fr) 负责换行与省略，按钮列 auto 不参与压缩。 */
+.tt-article-titlerow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 10px;
+}
+.tt-article-titlerow .tt-article-title { margin-bottom: 14px; }
+/* 按钮对齐标题首行的中线：标题 line-height 1.3 → 首行盒 44.2px，按钮高约 17px，
+ * 上移 (44.2 - 17) / 2 ≈ 13.6px，用 margin-top 实现，且不影响标题自身基线 */
+.tt-article-titlerow .tt-edit-link { margin-top: 13.6px; }
+
+/* ---- 导语（lede）----
+ * 标题下那句「这篇在讲什么」。
+ *
+ * 【这一版把它做轻了】
+ *   旧版是 15.5px 灰字 + 左侧一根 2px 品牌淡色竖线。
+ *   竖线是一条从标题左侧开始的纵轴：读者的视线顺它往下走，
+ *   而它的起点和标题同宽，于是视觉上像「标题下面接了一个带框的副标题」——
+ *   这是标题被削弱的直接原因。底色/边框一去掉，它才是脚注级的补充。
+ *
+ *   字号也从 15.5 收到 14.5，颜色退到 --tt-text-4：
+ *   它要比正文更浅，而不是比正文略小的大字。
+ */
+.tt-article-lede {
+    margin: 0 0 20px;
+    padding: 0;
+    border: 0;
+    font-size: 14.5px;
+    line-height: 1.75;
+    color: var(--tt-text-4);
+    letter-spacing: 0;
+}
+.tt-article-lede strong { color: var(--tt-text-3); font-weight: 600; }
+
+/* 署名 + 日期 / 阅读时长 / 阅读 / 评论：一行注脚
+ *
+ * 【为什么并成一行、头像缩到 20px】
+ *   上一版是「32px 头像 + 14.5px 加粗署名 + 12.5px 元信息」上下两行，
+ *   高度 44px、有一张高饱和圆形图、有一个加粗字重——这是「名片」的重量，
+ *   挂在 34px 标题下面就会形成第二个重心。
+ *   现在整块压成一行 12px 灰字，头像当标点用（20px、与文字同高），
+ *   它只是标题的注解，不是另一块内容。
+ *
+ * 【结构与手机端一致：头像定宽列 + 右侧行内流】
+ *   .tt-post-meta-id / .tt-post-meta-sub 用 display:contents 摊平成行内元素，
+ *   桌面和手机只有字号与间距的差别，不存在两套排版逻辑，
+ *   也就不会出现「桌面正常、手机撕成两行」的不一致。 */
+.tt-post-meta {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    /* 【对齐：头像与「首行」等高，圆心 = 名字字身中线】
+     *   容器用 start，让头像列贴齐文字首行；头像 20px、名字 line-height 20px，
+     *   两者等高，圆心自然落在名字的视觉中线上。
+     *   若容器用 center，头像会居中于整块文字（折行后偏高）。 */
+    align-items: start;
+    column-gap: 8px;
+    padding-bottom: 20px;
+    margin-bottom: var(--tt-s5);
+    border-bottom: 1px solid var(--tt-border);
+}
+.tt-article-avatar {
+    width: 20px;
+    height: 20px;
+    /* 【视觉对齐而不是盒对齐】
+     *   盒对齐的结果：头像 box 与首行行盒都从 68.5 开始，看着却「偏上」。
+     *   原因：12.5px 汉字的字身（ink）只有 12px，它在 20px 行盒里靠基线摆放，
+     *   字身中线落在行盒中线下方约 1.9px。盒顶对齐 = 圆心比字身中线高 1.9px。
+     *   补 margin-top 1.9px，让圆心压到字身视觉中线上。
+     *   这个值只跟「名字字号 12.5px + 行高 20px」有关，改这两个值要一起改。 */
+    margin-top: 1.9px;
+    align-self: start;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: var(--tt-surface-3);
+}
+.tt-article-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tt-avatar-fallback {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    background: var(--tt-avatar-grad);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+/* 署名与元信息：桌面端同样摊平成行内流（与手机端同一套结构）
+ *   display:contents 让两个 div 从盒模型消失，子元素直接排进 .tt-post-meta-text，
+ *   好处是「头像 + 名字 + 日期 + …」永远在一次行内排版里决定位置，
+ *   而不是几个 flex 项各自决定要不要换行。 */
+.tt-post-meta-text {
+    display: block;
+    min-width: 0;
+    font-size: 12.5px;
+    /* 行高固定 20px = 头像直径：首行行盒与头像等高，
+     * 头像顶对齐首行行盒顶边时，圆心正好落在文字的视觉中线上 */
+    line-height: 20px;
+    color: var(--tt-text-4);
+}
+.tt-post-meta-id,
+.tt-post-meta-sub { display: contents; }
+
+/* 作者名：正墨色、500 字重、比元信息略大一点，视线先落在「谁写的」。
+ * 它必须比标题轻两个量级，否则「谁写的」会盖过「写了什么」。 */
+.tt-author-name {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--tt-text-2);
+    line-height: 20px;
+    white-space: nowrap;
+    margin-right: 8px;
+    vertical-align: middle;
+}
+
+/* 元信息项：日期 · 阅读时长 · 阅读 · 评论
+ * 行内项、各自禁止折行，用 margin 分组；不再依赖 flex gap。 */
+.tt-post-meta-sub > time,
+.tt-post-meta-sub > span,
+.tt-post-meta-sub > a { white-space: nowrap; margin-right: 7px; }
+.tt-post-meta-sub > :last-child { margin-right: 0; }
+.tt-dot { color: var(--tt-border); }
+.tt-post-meta-sub > .tt-dot { margin-right: 7px; }
+
+/* 评论链接：原来是绿色下划线，和正文链接同款，在元信息行里像一处「未读提示」。
+ * 改成同色无下划线，hover 才亮出品牌色 + 下划线。 */
+.tt-comments-link {
+    display: inline-flex;
+    align-items: center;
+    color: var(--tt-text-4);
+    text-decoration: none;
+    /* 手机浏览器对 <a> 会加 300ms 点击高亮/长按菜单，元信息里这行是被点最多的地方，
+     * 统一关掉，避免出现一圈灰底或下划线抖动 */
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--tt-dur) var(--tt-ease);
+}
+.tt-comments-link:hover,
+.tt-comments-link:active {
+    color: var(--tt-brand-ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
+/* ---- 独立页面：只有正文的卡片 ----
+ * page.php 不再输出面包屑 / 标题 / 作者行，正文成为卡片的第一个元素。
+ * 正文排版规则给首元素留了上边距（h2 是 26px，p 是 8px），
+ * 没有标题行压着时这段留白会显得卡片「顶部塌了一块」，
+ * 所以这里把首元素的上边距清零，让正文贴齐卡片内边距。 */
+.tt-article-plain .tt-article-content > :first-child { margin-top: 0; }
+.tt-article-plain .tt-article-content > :last-child { margin-bottom: 0; }
+
+/* 旧版元信息条（独立页面仍用它）保留兼容 */
+.tt-article-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 21px;
+    margin-bottom: var(--tt-s5);
+    border-bottom: 1px solid var(--tt-border);
+    font-size: var(--tt-fs-xs);
+    color: var(--tt-text-4);
+}
+.tt-article-meta .tt-author-box { display: inline-flex; align-items: center; gap: 8px; }
+.tt-article-meta .tt-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--tt-avatar-grad);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+}
+.tt-article-meta .tt-author-name { font-size: var(--tt-fs-sm); font-weight: 600; color: var(--tt-text); }
+.tt-meta-item { display: inline-flex; align-items: center; gap: 4px; }
+
+.tt-article-cover {
+    margin: 0 0 var(--tt-s5);
+    border-radius: var(--tt-radius-md);
+    overflow: hidden;
+}
+.tt-article-cover img { width: 100%; display: block; }
+
+.tt-page-sub { margin: -6px 0 var(--tt-s5); font-size: var(--tt-fs-sm); color: var(--tt-text-3); }
+
+/* ---- 正文排版 ----
+ * 【这一版调了什么，为什么】
+ *   1) 字号 14 → 15px，行高 1.95 → 1.85：
+ *      1.95 是给英文长句留的余量，中文方块字行高 1.9 以上会显得「行间漏风」，
+ *      段落之间也看不出边界。1.85 是中文正文的舒适值。
+ *   2) 段间距从写死 `8px 0 15px` 改成 `0 0 1.15em`：
+ *      按字号走，改字号时段距自动跟着变；1.15em ≈ 17px，明显大于行距里
+ *      的视觉缝隙，段落之间才有「换气」的位置。上 margin 归零，
+ *      相邻段之间只用一份间距，不会叠成 8+15 这种不均匀的值。
+ *   3) 4:3 的行宽：628px 正文列在 15px 字号下约 42 字/行，仍偏长一点，
+ *      靠卡片左右 padding 从 38 加到 46 收窄到约 612px ≈ 40 字，接近舒适上限。
+ */
+.tt-article-content {
+    font-size: 15px;
+    line-height: 1.85;
+    color: var(--tt-text-2);
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+.tt-article-content p { margin: 0 0 1.15em; font-size: inherit; line-height: inherit; color: var(--tt-text-2); }
+.tt-article-content p:empty { display: none; }
+
+/* 标题的「章节感」：上边距给足，下边距约等于一行行高，标题不再粘着下一段
+ *
+ * 【h2 从 24px/720 收到 21px/680】
+ *   这是本次修复的核心：上一版为了「让 h2 不跟标题打架」去缩标题，
+ *   方向反了——该缩的是 h2。文章标题 34px，h2 21px，比例 1.62，
+ *   读者一眼就知道 34px 那个是「这一页的名字」，21px 只是「这一节的编号」。
+ *   只动 h2 不动 h3/h4：h3 19px 仍在 h2 与正文 15px 之间，层级不断档。 */
+.tt-article-content h2 {
+    margin: 40px 0 13px;
+    font-size: 21px;
+    line-height: 1.45;
+    font-weight: 680;
+    letter-spacing: 0;
+    color: var(--tt-text);
+    scroll-margin-top: calc(var(--tt-header-h) + 20px);
+}
+.tt-article-content h3 {
+    margin: 34px 0 12px;
+    font-size: 19px;
+    line-height: 1.45;
+    font-weight: 700;
+    color: var(--tt-text);
+    scroll-margin-top: calc(var(--tt-header-h) + 20px);
+}
+.tt-article-content h4 {
+    margin: 26px 0 10px;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--tt-text);
+    scroll-margin-top: calc(var(--tt-header-h) + 20px);
+}
+/* 标题紧跟正文时，正文不要再叠一份上边距 */
+.tt-article-content h2 + p,
+.tt-article-content h3 + p,
+.tt-article-content h4 + p { margin-top: 0; }
+/* 正文首个元素不额外留白（独立页面没有标题行，卡片顶部才不会塌一块） */
+.tt-article-content > :first-child { margin-top: 0; }
+
+/* 图片：块级居中；figure 里的图片交给题注那套管 */
+.tt-article-content img { border-radius: var(--tt-radius-sm); display: block; margin: var(--tt-s4) auto; max-width: 100%; height: auto; }
+
+/* ---- 图片题注 ----
+ * 文章里给图配 <figure><img><figcaption>说明</figcaption></figure>，
+ * 图与题注之间的间距要比正文段距小，读者才知道题注是「图的一部分」。
+ */
+.tt-article-content figure {
+    margin: var(--tt-s5) 0;
+    text-align: center;
+}
+.tt-article-content figure img { margin: 0 auto; }
+.tt-article-content figcaption {
+    margin-top: 9px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--tt-text-4);
+    text-align: center;
+}
+.tt-article-content figcaption a { color: var(--tt-text-3); }
+
+/* ---- 链接 ----
+ * 下划线颜色原来写死 --tt-border（一个几乎和无背景同色的灰），
+ * 正文链接却是品牌绿，两者不协调；深色模式下更明显。
+ * 改用 currentColor 调透明度：下划线跟着文字色自然淡化，深浅色都不违和。
+ * text-decoration-skip-ink 让下划线绕开汉字的撇捺，中文链接不至于被划穿。
+ */
+.tt-article-content a {
+    color: var(--tt-brand-ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+    text-decoration-skip-ink: auto;
+    transition: text-decoration-color var(--tt-dur) var(--tt-ease), color var(--tt-dur) var(--tt-ease);
+}
+.tt-article-content a:hover {
+    color: var(--tt-brand-hover);
+    text-decoration-color: color-mix(in srgb, currentColor 70%, transparent);
+}
+@supports not (text-decoration-color: color-mix(in srgb, currentColor 32%, transparent)) {
+    .tt-article-content a { text-decoration-color: var(--tt-border); }
+}
+
+/* ---- 引用块：三种语气 ----
+ * 默认是「提示」（绿）；另两种写成 class 变体，作者在 HTML 里自己加：
+ *   <blockquote class="is-warn">…</blockquote>   警告
+ *   <blockquote class="is-note">…</blockquote>   中性备注
+ * 用类名而不是靠内容猜，是因为「这句话算不算警告」只有作者知道。
+ */
+.tt-article-content blockquote {
+    margin: 1.2em 0 1.4em;
+    padding: 13px 16px;
+    background: var(--tt-tip-bg);
+    border-left: 3px solid var(--tt-tip-line);
+    border-radius: 7px;
+    color: var(--tt-tip-text);
+    font-size: var(--tt-fs-sm);
+    line-height: 1.8;
+}
+.tt-article-content blockquote p { margin: 0; font-size: inherit; line-height: inherit; color: inherit; }
+.tt-article-content blockquote p + p { margin-top: 8px; }
+.tt-article-content blockquote.is-warn {
+    background: #fdf6ec;
+    border-left-color: #d8a24a;
+    color: #8a6a33;
+}
+.tt-article-content blockquote.is-note {
+    background: var(--tt-surface-3);
+    border-left-color: var(--tt-text-4);
+    color: var(--tt-text-3);
+}
+:root[data-theme="dark"] .tt-article-content blockquote.is-warn {
+    background: #3a3222;
+    border-left-color: #a57c3a;
+    color: #d8be8e;
+}
+:root[data-theme="dark"] .tt-article-content blockquote.is-note {
+    background: var(--tt-surface-3);
+    border-left-color: var(--tt-text-4);
+    color: var(--tt-text-3);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .tt-article-content blockquote.is-warn {
+        background: #3a3222;
+        border-left-color: #a57c3a;
+        color: #d8be8e;
+    }
+    :root:not([data-theme="light"]) .tt-article-content blockquote.is-note {
+        background: var(--tt-surface-3);
+        border-left-color: var(--tt-text-4);
+        color: var(--tt-text-3);
+    }
+}
+
+.tt-article-content ul,
+.tt-article-content ol { margin: 0.9em 0 1.2em; padding-left: 24px; }
+.tt-article-content ul { list-style: disc; }
+.tt-article-content ol { list-style: decimal; }
+.tt-article-content li { margin: 6px 0; font-size: inherit; line-height: 1.85; color: var(--tt-text-2); }
+.tt-article-content li + li { margin-top: 6px; }
+
+/* 行内代码 */
+.tt-article-content code {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--tt-code-bg);
+    color: var(--tt-code-text);
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+/* 代码块：深色圆角块 + 右上角复制按钮 + 左上角语言角标 */
+.tt-article-content pre {
+    position: relative;
+    margin: 1.1em 0 1.3em;
+    padding: 17px 18px;
+    border-radius: var(--tt-radius-md);
+    background: var(--tt-pre-bg);
+    color: var(--tt-pre-text);
+    font: 12px/1.9 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.tt-article-content pre code {
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    white-space: pre;
+}
+
+/* ---- 代码块语言角标 ----
+ * 由 tt-app.js 从 <code class="language-xxx"> 里读出来写到 pre 的 data-lang 上，
+ * 纯 CSS 画在左上角。这样正文作者不用额外写标签，粘贴的 Markdown 高亮就有。
+ * 没有语言信息时 data-lang 为空，::before 不生成内容，角标自然不占位。
+ */
+.tt-article-content pre[data-lang]:not([data-lang=""]) { padding-top: 34px; }
+.tt-article-content pre[data-lang]:not([data-lang=""])::before {
+    content: attr(data-lang);
+    position: absolute;
+    top: 9px;
+    left: 14px;
+    text-transform: uppercase;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    color: #7d8890;
+    pointer-events: none;
+}
+.tt-article-content pre .comment { color: #8f98a3; }
+
+.tt-code-copy {
+    position: absolute;
+    top: 9px;
+    right: 10px;
+    padding: 4px 9px;
+    border: 1px solid var(--tt-pre-button-border);
+    border-radius: 6px;
+    background: var(--tt-pre-button);
+    color: #dbe1dc;
+    font-size: 11px;
+    line-height: 1.6;
+    opacity: .85;
+    transition: opacity var(--tt-dur) var(--tt-ease), background-color var(--tt-dur) var(--tt-ease);
+}
+.tt-code-copy:hover { opacity: 1; background: #3b444b; }
+.tt-code-copy.is-done { background: var(--tt-brand); border-color: var(--tt-brand); color: #fff; opacity: 1; }
+.tt-code-copy:focus-visible { outline: 2px solid var(--tt-brand); outline-offset: 2px; }
+
+/* ---- 表格 ----
+ * 【为什么不再用「全网格」】
+ *   原来每个单元格都画 1px 全边框，用的是 --tt-border（#edf0e9）：
+ *     · 浅色模式下它跟纸面几乎同色，边框糊成一片，表格看着只是一堆错位的文字；
+ *     · 深色模式下同一个值换成 #303a31，在 #202622 底上反而很显眼，
+ *       整张表变成网格图，喧宾夺主。
+ *   现在的做法是「只画横线 + 表头浅底 + 斑马纹」：
+ *     · 横线负责分「行」，列交给留白去分（中文表格列少，竖线本来就多余）；
+ *     · 表头用一档浅底把它顶出去，读者一眼知道哪行是标题行；
+ *     · 外框用圆角 + 一圈细描边收口，避免线头露在圆角外面。
+ *   线色单独走 --tt-table-line，不再跟正文分隔线共用。
+ */
+.tt-article-content table {
+    width: 100%;
+    margin: 1.2em 0 1.4em;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--tt-table-line);
+    border-radius: var(--tt-radius-sm);
+    font-size: var(--tt-fs-sm);
+    line-height: 1.7;
+    /* overflow:hidden 会让 border-radius 圆角失效于内部单元格，
+     * 改用 clip-path 之外的做法：首尾行的角单独圆 */
+    overflow: hidden;
+}
+.tt-article-content th,
+.tt-article-content td {
+    padding: 10px 13px;
+    border: 0;
+    /* 每条单元格只画下横线，最后一行由表格底边收口，不重复画 */
+    border-bottom: 1px solid var(--tt-table-line);
+    text-align: left;
+    vertical-align: top;
+}
+.tt-article-content tr:last-child > th,
+.tt-article-content tr:last-child > td { border-bottom: 0; }
+.tt-article-content th {
+    background: var(--tt-table-head-bg);
+    font-weight: 600;
+    color: var(--tt-text);
+    white-space: nowrap;
+}
+.tt-article-content tbody tr:nth-child(even) { background: var(--tt-table-stripe); }
+/* 表内代码 / 链接跟着表格字号走，不要撑高行 */
+.tt-article-content td code { font-size: 11.5px; }
+/* 手机上宽表格横向滚动，列不再强行压缩 */
+.tt-article-content .tt-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tt-article-content .tt-table-scroll table { min-width: 420px; }
+
+.tt-article-content hr {
+    margin: var(--tt-s6) 0;
+    border: 0;
+    border-top: 1px solid var(--tt-border);
+}
+
+/* ---- 版权声明 ---- */
+.tt-license {
+    margin: var(--tt-s6) 0 0;
+    padding: var(--tt-s4) var(--tt-s5);
+    border-radius: var(--tt-radius-md);
+    background: var(--tt-surface-2);
+    box-shadow: inset 0 0 0 1px var(--tt-border-3);
+    font-size: var(--tt-fs-sm);
+    line-height: 1.8;
+    color: var(--tt-text-3);
+}
+.tt-license-head { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
+.tt-license-icon { display: inline-flex; color: var(--tt-brand); }
+.tt-license-title { font-size: 12px; font-weight: 600; color: var(--tt-text-2); letter-spacing: .02em; }
+.tt-license-text { margin: 0; }
+.tt-license-text b { color: var(--tt-text-2); }
+.tt-license-text a { color: var(--tt-brand-ink); text-decoration: underline; text-underline-offset: 3px; }
+.tt-license-text a:hover { color: var(--tt-brand-hover); }
+.tt-license-src { margin: 6px 0 0; font-size: 12px; }
+.tt-license-src a { color: var(--tt-brand-ink); word-break: break-all; }
+.tt-license-src a:hover { color: var(--tt-brand-hover); }
+.tt-license-extra { margin: 6px 0 0; font-size: 12px; }
+
+/* ---- 标签 / 点赞 / 收藏 / 分享 ---- */
+.tt-article-footer {
+    margin-top: var(--tt-s5);
+    padding-top: var(--tt-s5);
+    border-top: 1px solid var(--tt-border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--tt-s4);
+}
+
+.tt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tt-s2);
+    margin: 0;
+}
+.tt-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--tt-border);
+    border-radius: 20px;
+    background: var(--tt-surface);
+    color: #626c61;
+    font-size: 12px;
+    transition: background-color var(--tt-dur) var(--tt-ease), color var(--tt-dur) var(--tt-ease), border-color var(--tt-dur) var(--tt-ease);
+}
+.tt-action:hover { background: var(--tt-surface-3); color: var(--tt-brand-ink); }
+.tt-action:active { transform: scale(.98); }
+.tt-action svg { opacity: .8; }
+.tt-action-count { font-variant-numeric: tabular-nums; }
+.tt-action.is-active {
+    background: var(--tt-brand-soft);
+    color: var(--tt-brand-ink);
+    border-color: #dce8d8;
+}
+.tt-action-like.is-active svg,
+.tt-action-collect.is-active svg { fill: currentColor; opacity: 1; }
+
+/* 右侧：不再重复阅读数（顶部元信息已有），只留「跳去评论」的入口 */
+.tt-actions-stats {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    font-size: var(--tt-fs-xs);
+    color: var(--tt-text-4);
+}
+.tt-actions-stats .tt-meta-item { display: inline-flex; align-items: center; gap: 4px; }
+
+/* 评论入口：看起来是个安静的链接，悬停才亮品牌绿 */
+.tt-actions-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    margin: -4px -10px -4px 0;
+    border-radius: 20px;
+    color: var(--tt-text-4);
+    font-size: var(--tt-fs-xs);
+    transition: background-color var(--tt-dur) var(--tt-ease), color var(--tt-dur) var(--tt-ease);
+}
+.tt-actions-jump:hover { background: var(--tt-surface-3); color: var(--tt-brand-ink); }
+.tt-actions-jump svg { opacity: .8; flex-shrink: 0; }
+
+/* 上下篇 */
+.tt-article-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--tt-s3);
+    padding-top: var(--tt-s4);
+    border-top: 1px solid var(--tt-border);
+}
+.tt-article-nav a {
+    padding: 13px 15px;
+    border-radius: var(--tt-radius-md);
+    background: var(--tt-surface-2);
+    box-shadow: inset 0 0 0 1px var(--tt-border-3);
+    display: block;
+    min-width: 0;
+    transition: background-color var(--tt-dur) var(--tt-ease), box-shadow var(--tt-dur) var(--tt-ease);
+}
+.tt-article-nav a:hover { background: var(--tt-brand-soft-2); box-shadow: inset 0 0 0 1px var(--tt-brand-soft); }
+.tt-article-nav .tt-nav-label { font-size: 11px; color: var(--tt-text-4); margin-bottom: 3px; }
+.tt-article-nav .tt-nav-title {
+    font-size: var(--tt-fs-sm);
+    font-weight: 600;
+    color: var(--tt-text);
+    line-height: 1.55;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.tt-article-nav a:hover .tt-nav-title { color: var(--tt-brand-ink); }
+.tt-article-nav .tt-nav-right { text-align: right; }
+.tt-nav-placeholder { display: block; }
+
+/* 相关推荐 */
+.tt-related {
+    margin-top: var(--tt-s4);
+    background: var(--tt-surface);
+    border-radius: var(--tt-radius);
+    padding: 20px;
+    box-shadow: var(--tt-shadow);
+}
+.tt-related-title {
+    margin: 0 0 14px;
+    font-size: var(--tt-fs-lg);
+    font-weight: 720;
+    color: var(--tt-text);
+}
+.tt-related-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--tt-s3);
+}
+.tt-related-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 9px;
+    border-radius: var(--tt-radius-md);
+    background: var(--tt-surface-2);
+    box-shadow: inset 0 0 0 1px var(--tt-border-3);
+    min-width: 0;
+    transition: background-color var(--tt-dur) var(--tt-ease), box-shadow var(--tt-dur) var(--tt-ease);
+}
+.tt-related-item:hover { background: var(--tt-brand-soft-2); box-shadow: inset 0 0 0 1px var(--tt-brand-soft); }
+.tt-related-item img {
+    width: 68px;
+    height: 52px;
+    flex-shrink: 0;
+    object-fit: cover;
+    border-radius: var(--tt-radius-sm);
+}
+.tt-related-nothumb {
+    width: 68px;
+    height: 52px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: var(--tt-radius-sm);
+    background: var(--tt-surface-3);
+    color: var(--tt-text-4);
+    font-size: 10px;
+}
+.tt-related-info { min-width: 0; }
+.tt-related-info h4 {
+    margin: 0 0 3px;
+    font-size: var(--tt-fs-sm);
+    font-weight: 600;
+    color: var(--tt-text);
+    line-height: 1.55;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.tt-related-item:hover .tt-related-info h4 { color: var(--tt-brand-ink); }
+.tt-related-meta { font-size: 11px; color: var(--tt-text-4); }
+
+/* ============================================================
+ * 9. 评论区
+ * ============================================================ */
+.tt-comments {
+    margin-top: var(--tt-s4);
+    background: var(--tt-surface);
+    border-radius: var(--tt-radius);
+    padding: 20px;
+    box-shadow: var(--tt-shadow);
+    transition: background-color var(--tt-dur) var(--tt-ease);
+}
+.tt-comments-title {
+    margin: 0 0 var(--tt-s3);
+    font-size: var(--tt-fs-lg);
+    font-weight: 720;
+    color: var(--tt-text);
+}
+
+.tt-comment-form { margin-bottom: var(--tt-s5); }
+.tt-comment-form textarea {
+    width: 100%;
+    min-height: 76px;
+    padding: 12px;
+    border: 1px solid var(--tt-border);
+    border-radius: 9px;
+    background: var(--tt-surface);
+    color: var(--tt-text);
+    font-size: 14px;
+    line-height: 1.75;
+    resize: vertical;
+    outline: 0;
+    transition: border-color var(--tt-dur) var(--tt-ease), box-shadow var(--tt-dur) var(--tt-ease);
+}
+.tt-comment-form textarea:focus {
+    border-color: var(--tt-brand);
+    box-shadow: 0 0 0 3px var(--tt-brand-soft-2);
+}
+
+.tt-comment-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--tt-s2);
+    margin-top: var(--tt-s2);
+}
+.tt-comment-fields input {
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--tt-border);
+    border-radius: 9px;
+    background: var(--tt-surface);
+    color: var(--tt-text);
+    font-size: var(--tt-fs-sm);
+    outline: 0;
+    transition: border-color var(--tt-dur) var(--tt-ease);
+}
+.tt-comment-fields input:focus { border-color: var(--tt-brand); }
+
+.tt-comment-code { margin-top: var(--tt-s2); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tt-comment-code input {
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--tt-border);
+    border-radius: 9px;
+    background: var(--tt-surface);
+    font-size: var(--tt-fs-sm);
+    outline: 0;
+    max-width: 160px;
+}
+.tt-comment-code img { border-radius: var(--tt-radius-sm); height: 38px; width: auto; cursor: pointer; }
+
+.tt-comment-login-tip { margin: var(--tt-s3) 0 0; font-size: var(--tt-fs-sm); color: var(--tt-text-3); }
+.tt-comment-login-tip a { color: var(--tt-brand-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+.tt-comment-form button[type="submit"] {
+    margin-top: var(--tt-s3);
+    padding: 9px 19px;
+    border: 0;
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-brand);
+    color: #fff;
+    font-size: var(--tt-fs-sm);
+    font-weight: 500;
+    box-shadow: 0 4px 12px rgba(75, 119, 78, .16);
+    transition: background-color var(--tt-dur) var(--tt-ease);
+}
+.tt-comment-form button[type="submit"]:hover { background: var(--tt-brand-hover); }
+.tt-comment-form #cancel-reply {
+    margin-left: var(--tt-s2);
+    margin-top: var(--tt-s3);
+    padding: 9px 16px;
+    border: 1px solid var(--tt-border);
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-surface);
+    color: var(--tt-text-3);
+    font-size: var(--tt-fs-sm);
+}
+.tt-comment-form #cancel-reply:hover { background: var(--tt-surface-3); color: var(--tt-text-2); }
+
+.tt-comment-list { display: grid; gap: 0; min-width: 0; }
+.tt-comment-item {
+    display: flex;
+    gap: 11px;
+    padding: var(--tt-s4) 0;
+    border-bottom: 1px solid var(--tt-border);
+    /* min-width: 0 不能省：flex 容器默认 min-width:auto，
+     * 内容（尤其长链接 / 长英文）会把整行撑出卡片。 */
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.tt-comment-item:last-child { border-bottom: 0; padding-bottom: 0; }
+
+/* ---- 楼中楼：扁平列表，不做缩进 ----
+ * 结构 = 一层楼 + 一串同宽回复，层级靠「@某人」表达，宽度永远不变。
+ *
+ * 【这一版解决的是「回复被折叠隔断」+「连回复按钮都要悬停才出现」】
+ *   截图里的现象：默认只看到 1 条回复，接着一条「收起回复」横线，
+ *   下面又是别人家的回复 —— 同一楼被切成两段，读者不知道后面还在不在这一楼。
+ *
+ *   根因有两个：
+ *   ① 结构上「第 1 条平铺、其余全塞进 details」，折叠入口必然夹在两段回复之间；
+ *      而且第 1 条在 .tt-comment-reply-list 里、其余在 .tt-comment-reply-more 里，
+ *      边距来源不同，展开收起时整块高度跳一下，更像两段独立的评论。
+ *   ② 交互上把 .com-reply 压到 opacity:0、悬停才浮现 —— 桌面上「要点鼠标扫过
+ *      才知道这一楼有回复」，触屏上完全不可发现。
+ *
+ *   现在的结构：
+ *     · 前 3 条回复（tt_comment_replies_visible()）直接铺开，默认就能读；
+ *     · 其余收进 details，入口固定在**整楼最后一行**：「+ 展开 N 条回复」，
+ *       打开后同一行变成「− 收起回复」，下面接着排其余回复；
+ *     · 回复按钮常显，不依赖 hover。
+ */
+.tt-comment-reply-list {
+    margin-top: 8px;
+    padding-left: 12px;
+    border-left: 2px solid var(--tt-border-3);
+    display: grid;
+    gap: 0;
+    min-width: 0;
+}
+/* 每条回复：上下 padding 只在相邻之间生效，首尾由容器负责 */
+.tt-comment-reply {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 9px 0;
+    min-width: 0;
+}
+/* 回复之间的分隔线：只区分「上一条回复」，不再给整楼切段 */
+.tt-comment-reply + .tt-comment-reply,
+.tt-comment-more[open] + .tt-comment-reply { border-top: 1px solid var(--tt-border-3); }
+/* 列表的第一条不需要上边距，紧贴主评论 */
+.tt-comment-reply-list > .tt-comment-reply:first-child { padding-top: 2px; }
+/* 列表最后一个元素不需要下边距 */
+.tt-comment-reply-list > :last-child > .tt-comment-reply:last-child,
+.tt-comment-reply-list > .tt-comment-reply:last-child { padding-bottom: 0; }
+/* 折叠入口：整楼最后一行。左对齐、无底色、无横线，
+ * 只比正文淡一档 —— 读起来是「列表还在继续」，不是分隔条。 */
+.tt-comment-more-tail {
+    margin-top: 2px;
+    padding: 0 0 2px;
+    text-align: left;
+}
+.tt-comment-more-tail > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 0;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--tt-brand-ink);
+    text-decoration: none;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    width: max-content;
+    max-width: 100%;
+}
+.tt-comment-more-tail > summary:hover { color: var(--tt-brand-hover); }
+/* 展开后 rest 列表接在 summary 下面，紧贴、同宽、同缩进 */
+.tt-comment-more-tail > .tt-comment-reply-more {
+    margin-top: 0;
+}
+.tt-more-link {
+    color: var(--tt-brand-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--tt-border-3);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+.tt-more-link:hover { color: var(--tt-brand-hover); text-decoration-color: currentColor; }
+.tt-comment-reply-body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+
+/* 回复正文：名字作为行内前缀紧贴内容，不再独占一行。
+ * 「名字加粗 + 时间淡灰」形成视觉锚点，读的时候先扫名字再看内容。 */
+.tt-comment-reply .tt-comment-content {
+    margin-top: 0;
+    font-size: 13.5px;
+    line-height: 1.8;
+}
+/* 回复头行：名字 · 时间（块级独占一行，行高紧凑） */
+.tt-comment-reply-head {
+    display: block;
+    margin-bottom: 2px;
+    line-height: 1.5;
+}
+/* 回复正文行：@前缀与内容同段 */
+.tt-comment-reply-text {
+    font-size: 13.5px;
+    line-height: 1.8;
+    color: var(--tt-text-2);
+    overflow-wrap: anywhere;
+}
+.tt-comment-reply-text img { border-radius: 6px; vertical-align: middle; max-width: 100%; height: auto; }
+.tt-comment-reply-text a { color: var(--tt-brand-ink); text-decoration: underline; text-underline-offset: 3px; }
+.tt-comment-reply-text p { margin: 0 0 6px; font-size: inherit; line-height: inherit; }
+.tt-comment-reply-text p:last-child { margin-bottom: 0; }
+.tt-comment-reply-name {
+    font-size: 13px;
+    color: var(--tt-text);
+}
+.tt-comment-reply-name b { font-weight: 600; }
+.tt-comment-reply-name a { color: inherit; }
+.tt-comment-reply-name a:hover { color: var(--tt-brand-ink); }
+/* 时间跟名字同一行，但用淡化色与分隔点隔开，不跟名字粘在一串 */
+.tt-comment-reply-head .tt-comment-date-inline {
+    margin-left: 8px;
+    font-size: var(--tt-fs-xs);
+    font-weight: 400;
+    color: var(--tt-text-4);
+    white-space: nowrap;
+}
+.tt-comment-reply-head .tt-comment-date-inline::before {
+    content: "·";
+    margin-right: 6px;
+    color: var(--tt-border);
+}
+.tt-comment-reply-to {
+    font-size: 12.5px;
+    color: var(--tt-text-4);
+    font-weight: 400;
+}
+.tt-comment-reply-to b { color: var(--tt-text-3); font-weight: 500; }
+
+/* 正文里开头的「@某人：」压成次要色 —— 它是「在对谁说」，不是内容本身 */
+.tt-comment-at {
+    color: var(--tt-text-3);
+    font-weight: 500;
+}
+.tt-comment-badge-sm { padding: 0 5px; font-size: 9.5px; }
+
+/* 回复里的「回复」按钮：跟主评论同级，直接可见。
+ * 上一版为了「少噪音」把它压到 opacity:0、悬停才浮现 ——
+ * 结果桌面上先看见的不是回复内容，而是「这条要鼠标扫过去才知道能回」；
+ * 触屏上更是完全不可发现。可操作性优先于降噪，恢复常显，只靠字号和颜色压轻。 */
+.tt-comment-reply .com-reply {
+    display: inline-block;
+    margin-top: 3px;
+    padding: 0;
+    font-size: 11.5px;
+    color: var(--tt-text-4);
+    text-decoration: none;
+}
+
+/* 回复里的小头像：跟主评论同一个品牌绿渐变，只是尺寸缩到 24px。
+ * 上一版把这里改成浅灰底 + 内描边（为了"六个实心绿头像连成色带"的担心），
+ * 结果是同一楼的回复头像跟主评论头像两种颜色，看着像系统消息 / 已注销。
+ * 头像代表"谁在说话"，颜色必须一致；真要压噪音就靠尺寸，不靠换色。 */
+.tt-comment-reply .tt-comment-avatar.tt-comment-avatar-sm {
+    width: 24px;
+    height: 24px;
+    margin-top: 2px;
+    background: var(--tt-avatar-grad);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    box-shadow: none;
+}
+
+.tt-comment-avatar,
+.tt-comment-avatar-img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    object-fit: cover;
+}
+.tt-comment-avatar {
+    display: grid;
+    place-items: center;
+    background: var(--tt-avatar-grad);
+    color: #fff;
+    font-size: var(--tt-fs-sm);
+    font-weight: 600;
+}
+.tt-comment-body { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+.tt-comment-name { font-size: var(--tt-fs-sm); font-weight: 600; color: var(--tt-text); overflow-wrap: anywhere; }
+.tt-comment-name a { color: inherit; }
+.tt-comment-name a:hover { color: var(--tt-brand-ink); }
+.tt-comment-badge {
+    margin-left: 6px;
+    padding: 0 7px;
+    border-radius: 20px;
+    background: var(--tt-brand-soft);
+    color: var(--tt-brand-ink);
+    font-size: 10px;
+    font-weight: 500;
+    vertical-align: middle;
+}
+.tt-comment-date { font-size: var(--tt-fs-xs); color: var(--tt-text-4); margin: 1px 0 5px; }
+.tt-comment-content {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--tt-text-2);
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+    /* 长链接 / 长英文串不许把评论撑宽：这是最容易被忽略的溢出源 */
+    min-width: 0;
+    max-width: 100%;
+}
+.tt-comment-content img { border-radius: 6px; vertical-align: middle; max-width: 100%; height: auto; }
+.tt-comment-content pre { max-width: 100%; overflow-x: auto; }
+
+/* ---- 评论译文 ----
+ * 译文与原文是同一段话的两种呈现，视觉上必须能一眼分清「这是译文不是原文」，
+ * 但又不能抢过原文。做法：左侧一条品牌色细线 + 降一档的文字色 + 「译文」小标签。
+ * 不加边框圆角卡片，那会和回复列表的缩进线打架。 */
+.tt-comment-trans {
+    margin-top: 6px;
+    padding-left: 9px;
+    border-left: 2px solid var(--tt-brand-soft-2);
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--tt-text-3);
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+.tt-trans-tag {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: var(--tt-brand-soft);
+    color: var(--tt-brand-ink);
+    font-size: 10.5px;
+    line-height: 16px;
+    vertical-align: 1px;
+    letter-spacing: .3px;
+}
+.tt-trans-text { vertical-align: baseline; }
+
+/* 翻译按钮：比「回复」再轻一点，因为它是可选动作，不是主要互动 */
+.tt-trans-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-top: 7px;
+    margin-right: 12px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--tt-text-4);
+    font-size: 12px;
+    line-height: 1.5;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--tt-dur) var(--tt-ease);
+}
+.tt-trans-btn:hover { color: var(--tt-brand-ink); }
+.tt-trans-btn svg { flex: none; }
+.tt-trans-btn.is-loading { opacity: .55; cursor: default; }
+
+/* 回复里面的译文和按钮再小一档，跟回复正文 13px 对齐 */
+.tt-comment-reply .tt-comment-trans { font-size: 12.5px; }
+.tt-comment-reply .tt-trans-btn { font-size: 11.5px; margin-top: 5px; }
+.com-reply {
+    margin-top: 7px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--tt-text-4);
+    font-size: 12px;
+    line-height: 1.5;
+    /* 现在是 <button>：border/background 已清掉，但光标和字体继承要自己声明。
+     * <a> 自带 pointer，<button> 在部分浏览器里是箭头，不补会出现「点了才知道能点」。 */
+    font-family: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--tt-dur) var(--tt-ease);
+}
+.com-reply:hover { color: var(--tt-brand-ink); }
+
+/* ---- 回复折叠区（兼容挂件） ----
+ * 现在的默认渲染：前 3 条回复直接铺开，其余折叠在**整楼最后一行**，
+ * 入口是「+ 展开 N 条回复」，打开后同一行变成「− 收起回复」。
+ * 收起时页面上是一串连续回复 + 末行入口，展开时是多一串连续回复 +
+ * 同一行入口 —— 折叠行永远在列表末尾，不会插在两条回复之间把楼切断。
+ *
+ * 所以：没有外框、没有底色、没有整宽横条，summary 只占文字宽度。
+ */
+.tt-comment-more {
+    margin: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+    min-width: 0;
+}
+/* summary 在列表末尾：上边留一点呼吸（上一条回复的 padding-bottom 已给过），
+ * 下边紧接展开的回复 */
+.tt-comment-more > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 0;
+    font-size: 12.5px;
+    color: var(--tt-brand-ink);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    /* summary 默认是 inline-list-item，会自带一个块级盒子的宽度，
+     * 悬停/点击区域横跨整列，看着像「这段结束了」的分隔条。
+     * 压成 inline-flex 后只占文字本身的宽度。 */
+    width: max-content;
+    max-width: 100%;
+}
+/* 去掉默认三角，自己画一个「+ / −」更贴合这套视觉 */
+.tt-comment-more > summary::-webkit-details-marker { display: none; }
+.tt-comment-more > summary::before {
+    content: "+";
+    display: inline-block;
+    width: 13px;
+    font-weight: 700;
+    color: var(--tt-text-4);
+}
+.tt-comment-more[open] > summary::before { content: "−"; }
+.tt-comment-more > summary:hover { color: var(--tt-brand-hover); }
+.tt-comment-more > summary:focus-visible { outline: 2px solid var(--tt-brand); outline-offset: 2px; border-radius: 4px; }
+
+/* 【展开后「收起回复」要挪到整楼最下面】
+ * details 的 content 永远排在 summary 之后，同一份结构没法用 CSS 做到
+ * 「收起时入口在上、展开后入口在下」，所以在 rest 列表末尾又写了一个入口
+ * （.tt-more-close-link，<button data-cid>，由 tt-app.js 委托处理）。
+ * 于是：
+ *   收起 → summary 显示（「＋ 展开 N 条回复」），末尾那个关闭链接隐藏；
+ *   展开 → summary 整行隐藏，回复直接接在上面，末尾关闭链接显示。
+ *
+ * 【注意这里没有 .tt-more-close 的 display:none】
+ *   这一行曾出现过两次：此处写 `display:none`，下面「文案切换」那段又写
+ *   `[open] .tt-more-close { display:inline }`。两条规则作用在同一组元素上，
+ *   一条说永远隐藏、一条说展开时显示——靠「书写顺序」决胜负。
+ *   实际生效的是后者（更靠后），于是 `.tt-more-close` 在展开时确实会显示，
+ *   但读到第一行的人会以为这段文案根本不可见。冗余的那行已删，
+ *   隐藏/显示统一由下面的状态切换规则负责。 */
+.tt-comment-more .tt-more-close-link { display: none; }
+.tt-comment-more[open] > summary { display: none; }
+.tt-comment-more[open] .tt-more-close-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+    padding: 2px 0;
+    width: max-content;
+    max-width: 100%;
+    border: 0;
+    background: none;
+    color: var(--tt-brand-ink);
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 1.6;
+    cursor: pointer;
+    text-align: left;
+}
+.tt-comment-more[open] .tt-more-close-link:hover { color: var(--tt-brand-hover); }
+.tt-comment-more[open] .tt-more-close-link:focus-visible { outline: 2px solid var(--tt-brand); outline-offset: 2px; border-radius: 4px; }
+
+/* 展开 / 收起两套文案按 details 的 open 状态切换。
+ * 之前只切了 +/− 图标，文字一直是「展开查看」，展开了还写着「展开」，
+ * 读者会以为没点开。这里用 CSS 直接跟随原生 open 属性，不依赖 JS。
+ * （收起态由 .tt-more-close 自身的默认 display:none 负责，
+ *   这里只覆盖 [open] 下的显示——见上方注释。） */
+.tt-comment-more .tt-more-close { display: none; }
+.tt-comment-more[open] .tt-more-open  { display: none; }
+.tt-comment-more[open] .tt-more-close { display: inline; }
+
+/* 展开后的更多回复：跟前面的回复同宽同节奏，无缝接续 */
+.tt-comment-reply-more {
+    display: grid;
+    gap: 0;
+    min-width: 0;
+    padding-top: 2px;
+}
+/* details 里的第一条回复不要再叠一层上边距（summary 已经给过间距） */
+.tt-comment-reply-more > .tt-comment-reply:first-child { padding-top: 2px; }
+
+/* 主评论的时间：跟名字同一行右侧，不再单独占一行 ——
+ * 少一行就少一次视线跳转，评论列表整体变紧 */
+.tt-comment-item .tt-comment-date {
+    margin: 2px 0 4px;
+    font-size: var(--tt-fs-xs);
+    color: var(--tt-text-4);
+}
+.tt-comment-avatar-sm { width: 24px; height: 24px; font-size: 11px; flex-shrink: 0; }
+.tt-comment-date-inline {
+    /* 名字与时间要有一眼可见的间隔：原来靠 flex gap，改成 baseline 对齐后
+     * gap 会被文字的字体度量吃掉一部分，所以这里显式给一段 margin。
+     * 用 point 分隔符再加间距，读者才不会把「读者A2026-12-12」读成一串。 */
+    margin-left: 8px;
+    font-size: var(--tt-fs-xs);
+    font-weight: 400;
+    color: var(--tt-text-4);
+    white-space: nowrap;
+}
+.tt-comment-date-inline::before {
+    content: "·";
+    margin-right: 6px;
+    color: var(--tt-border);
+}
+.tt-pagination-comment { margin-top: var(--tt-s4); display: flex; justify-content: center; gap: 6px; font-size: var(--tt-fs-sm); }
+
+/* ============================================================
+ * 10. 阅读进度条 / 悬浮目录 / 图片灯箱 / 轻提示
+ * ============================================================ */
+.tt-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 1100;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--tt-dur) var(--tt-ease);
+}
+.tt-progress.is-on { opacity: 1; }
+.tt-progress i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    background: linear-gradient(90deg, var(--tt-brand-light), var(--tt-brand));
+    transition: transform .1s linear;
+}
+
+/* 悬浮球：桌面不见，≤760px 作为目录入口，回到顶部单独一个 */
+.tt-toc-toggle,
+.tt-fab {
+    display: none;
+}
+
+/* 抽屉遮罩：只在 ≤760px 有用，桌面即使留在 DOM 里也不挡点击 */
+.tt-toc-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 1350;
+    background: rgba(20, 22, 26, .38);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--tt-dur) var(--tt-ease);
+}
+.tt-toc-mask.is-show { opacity: 1; pointer-events: auto; }
+
+/* 灯箱打开时禁止背景滚动。 */
+html.tt-lb-open,
+html.tt-lb-open body { overflow: hidden; }
+
+
+.tt-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 1500;
+    display: grid;
+    place-items: center;
+    background: rgba(20, 22, 26, .92);
+    padding: 24px;
+}
+.tt-lightbox[hidden] { display: none; }
+.tt-lb-stage { position: relative; max-width: 92vw; max-height: 86vh; }
+.tt-lb-img {
+    max-width: 92vw;
+    max-height: 86vh;
+    border-radius: var(--tt-radius-md);
+    display: block;
+    object-fit: contain;
+}
+.tt-lb-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    transition: background-color var(--tt-dur) var(--tt-ease);
+}
+.tt-lb-btn:hover { background: rgba(255, 255, 255, .26); }
+.tt-lb-prev { left: 16px; }
+.tt-lb-next { right: 16px; }
+.tt-lb-close { top: 16px; right: 16px; transform: none; }
+.tt-lb-idx {
+    position: absolute;
+    bottom: -30px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, .7);
+    font-size: 12px;
+}
+.tt-lightbox:not(.is-multi) .tt-lb-prev,
+.tt-lightbox:not(.is-multi) .tt-lb-next { display: none; }
+.tt-zoomable { cursor: zoom-in; }
+
+.tt-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%) translateY(8px);
+    z-index: 1600;
+    padding: 9px 16px;
+    border-radius: 22px;
+    background: #283129;
+    color: #fff;
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--tt-dur) var(--tt-ease), transform var(--tt-dur) var(--tt-ease);
+}
+.tt-toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* 错误态：拒收 / 提交失败。
+ * 用品牌红而不是纯红，保持与整站配色同一套语言；
+ * 同时放宽 max-width —— 「评论包含不当内容，已被拦截」这类句子
+ * 单行放不下，窄屏上必须能换行读全。 */
+.tt-toast.is-error {
+    background: #8f3a34;
+    max-width: calc(100vw - 32px);
+    line-height: 1.5;
+    text-align: center;
+    white-space: normal;
+}
+/* 成功态：比中性灰稍微提一点绿意，但不喧哗 */
+.tt-toast.is-ok { background: #2f5d47; }
+
+/* ============================================================
+ * 11. 页脚（单行）
+ * ------------------------------------------------------------
+ * test 的页脚是「一条极淡的分隔线 + 左边版权 + 右边链接」，
+ * 不做成整块白底大区域，收尾干净。
+ * ============================================================ */
+.tt-footer {
+    width: 100%;
+    max-width: var(--tt-container);
+    margin: 0 auto 20px;
+    padding: 20px var(--tt-s5);
+    border-top: 1px solid var(--tt-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tt-s4);
+    color: var(--tt-text-4);
+    font-size: 12px;
+    flex-shrink: 0;
+}
+.tt-footer-inner { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px var(--tt-s4); }
+.tt-footer-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px var(--tt-s4);
+    min-width: 0;
+}
+
+/* 品牌区：小尺寸 logo + 站名，跟页头同源，不做第二套观感
+ * 版权 / 备案 / 页脚文案也跟着走这一行（.tt-footer-meta 改成了 inline-flex），
+ * 避免整块被 flex-wrap 挤到第二行、被误读成「页脚多了个关于导航」 */
+.tt-footer-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.tt-footer-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--tt-text-2);
+    font-weight: 600;
+    font-size: 12px;
+    min-width: 0;
+}
+.tt-footer-mark { display: inline-flex; color: var(--tt-text-3); }
+.tt-footer-logo img.tt-logo-img { height: 16px; width: auto; border-radius: 4px; }
+.tt-footer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-footer-desc { display: none; }
+
+.tt-footer-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; min-width: 0; overflow-wrap: anywhere; }
+.tt-footer-nav a { color: var(--tt-text-4); }
+.tt-footer-nav a:hover { color: var(--tt-brand-ink); }
+
+.tt-footer-bottom {
+    display: flex;
+    align-items: center;
+    gap: var(--tt-s3);
+    flex-wrap: wrap;
+}
+.tt-footer-meta { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.tt-footer-meta > * { min-width: 0; max-width: 100%; }
+.tt-footer-sep { color: var(--tt-border); }
+.tt-footer a { color: inherit; }
+.tt-footer a:hover { color: var(--tt-brand-ink); }
+
+/* 统计胶囊：小尺寸，不抢视线 */
+.tt-footer-stat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tt-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 9px;
+    border-radius: 20px;
+    background: var(--tt-surface);
+    box-shadow: inset 0 0 0 1px var(--tt-border);
+    font-size: 11px;
+    color: var(--tt-text-3);
+}
+.tt-stat-chip b { font-weight: 600; color: var(--tt-text-2); font-variant-numeric: tabular-nums; }
+
+/* 主题开源版权行（Powered by …）：整条页脚第三行，比统计胶囊还淡一档
+ * 站点的 © 在品牌行，这里是主题代码的协议署名，两者分开不混排 */
+.tt-footer-credit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 6px;
+    width: 100%;
+    margin-top: 2px;
+    padding-top: 11px;
+    border-top: 1px solid var(--tt-border-3);
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: var(--tt-text-4);
+    text-align: center;
+}
+.tt-footer-credit a { color: var(--tt-text-3); }
+.tt-footer-credit a:hover { color: var(--tt-brand-ink); }
+.tt-footer-credit-name { color: var(--tt-text-2); font-weight: 600; }
+.tt-footer-credit-ver {
+    padding: 0 5px;
+    border-radius: 5px;
+    background: var(--tt-surface-3);
+    color: var(--tt-text-4);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 回到顶部按钮（白底胶囊圆钮，桌面常驻右下） */
+.tt-backtop {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 900;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--tt-surface);
+    color: var(--tt-text-2);
+    box-shadow: var(--tt-shadow);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(6px);
+    transition: opacity var(--tt-dur) var(--tt-ease), transform var(--tt-dur) var(--tt-ease), background-color var(--tt-dur) var(--tt-ease);
+}
+.tt-backtop.is-on { opacity: 1; pointer-events: auto; transform: translateY(0); }
+.tt-backtop:hover { background: var(--tt-brand-soft); color: var(--tt-brand-ink); }
+.tt-backtop:active { transform: scale(.96); }
+
+/* ============================================================
+ * 12. 404
+ * ============================================================ */
+.tt-404 {
+    background: var(--tt-surface);
+    border-radius: var(--tt-radius);
+    box-shadow: var(--tt-shadow);
+    padding: 52px 24px;
+    text-align: center;
+}
+.tt-404-code {
+    font-size: 74px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -.04em;
+    color: var(--tt-brand-soft);
+    -webkit-text-stroke: 1px var(--tt-brand);
+    margin-bottom: var(--tt-s3);
+}
+.tt-404-title { margin: 0 0 6px; font-size: 21px; font-weight: 720; }
+.tt-404-desc { margin: 0 0 var(--tt-s5); font-size: var(--tt-fs-sm); color: var(--tt-text-3); }
+.tt-404-search {
+    display: flex;
+    gap: var(--tt-s2);
+    max-width: 380px;
+    margin: 0 auto var(--tt-s4);
+}
+.tt-404-search input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--tt-border-2);
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-surface-3);
+    font-size: var(--tt-fs-sm);
+    outline: 0;
+}
+.tt-404-search input:focus { border-color: var(--tt-brand); background: var(--tt-surface); }
+.tt-404-search button {
+    height: 40px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: var(--tt-radius-pill);
+    background: var(--tt-brand);
+    color: #fff;
+    font-size: var(--tt-fs-sm);
+}
+.tt-404-search button:hover { background: var(--tt-brand-hover); }
+.tt-404-hot { max-width: 420px; margin: var(--tt-s6) auto 0; text-align: left; }
+.tt-404-hot-title { margin: 0 0 var(--tt-s3); font-size: var(--tt-fs-lg); font-weight: 700; }
+
+/* ============================================================
+ * 13. 响应式
+ * ============================================================ */
+@media (max-width: 1050px) {
+    :root { --tt-sidebar-w: 235px; --tt-toc-w: 170px; }
+    .tt-article-layout { grid-template-columns: var(--tt-toc-w) minmax(0, 1fr); }
+    .tt-article-layout:not(:has(> .tt-toc-panel:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+    .tt-article-layout > .tt-sidebar { display: none; }
+}
+
+/* 手机：单列，底部标签栏 + 悬浮目录球 */
+@media (max-width: 760px) {
+    :root { --tt-header-h: 58px; }
+    body { font-size: 14px; }
+
+    /* 手机上页头「品牌 + 按钮组」两段式。
+     * 关键点：.tt-logo 必须 flex-shrink:0。
+     * 一旦允许收缩，右侧 .tt-user（margin-left:auto）会把品牌块压成 0 宽——
+     * 页头只剩一排按钮、logo 整个消失（这个现象排查了两轮，记住教训）。 */
+    .tt-header-inner { padding: 0 var(--tt-s4); gap: 10px; flex-wrap: nowrap; }
+    .tt-logo { font-size: 17px; flex: 0 1 auto; max-width: 45%; min-width: 24px; }
+    .tt-logo-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 110px;
+    }
+    .tt-logo-mark { width: 24px; height: 24px; flex-shrink: 0; }
+    .tt-nav { display: none; }
+    .tt-search { display: none; margin-left: 0; }
+    .tt-search-toggle { display: grid; }
+    .tt-menu-toggle { display: grid; }
+    .tt-user { gap: 6px; margin-left: auto; flex-shrink: 0; }
+    .tt-user > .tt-user-btn { display: none; }
+    .tt-search-panel { display: block; }
+    /* 手机上「登录」按钮让位给图标：4 个元素 + 站名在 430px 里塞不下 */
+    .tt-user-btn.tt-user-login { padding: 0 11px; font-size: 12px; }
+
+    .tt-nav.is-open {
+        display: block;
+        position: absolute;
+        top: 100%;
+        inset-inline: 0;
+        max-height: min(70vh, 540px);
+        overflow-y: auto;
+        background: var(--tt-surface);
+        border-top: 1px solid var(--tt-border-3);
+        padding: var(--tt-s2) var(--tt-s4) var(--tt-s3);
+        box-shadow: var(--tt-shadow);
+    }
+    .tt-nav.is-open a {
+        display: flex;
+        height: auto;
+        gap: 8px;
+        padding: 11px 4px;
+        border-bottom: 1px solid var(--tt-border-3);
+    }
+    .tt-nav.is-open a:last-child { border-bottom: 0; }
+    .tt-nav.is-open a::after { display: none; }
+
+    .tt-main,
+    .tt-main.tt-has-article-layout { margin: 16px auto 30px; padding: 0 13px; }
+
+    /* 手机上不保留三栏栅格：清单列，正文占满 */
+    .tt-main.tt-has-article-layout .tt-article-layout,
+    .tt-article-layout { display: block; width: 100%; }
+    .tt-main.tt-has-article-layout .tt-content { width: 100%; }
+
+    .tt-hero { min-height: 174px; padding: 24px 21px; border-radius: var(--tt-radius); margin-bottom: var(--tt-s4); }
+    .tt-hero-title { font-size: 23px; line-height: 1.4; margin-bottom: 7px; }
+    .tt-hero-sub { font-size: 12px; max-width: 230px; margin-bottom: var(--tt-s4); }
+    .tt-hero-btn { padding: 7px 14px; font-size: 12px; }
+
+    .tt-feed { padding: var(--tt-s1) 13px; }
+    .tt-section-head { margin: 21px 2px 10px; }
+    .tt-section-title { font-size: 16px; }
+    /* 只改缩略图宽度令牌，栅格列与图片宽度一起跟着变 */
+    :root { --tt-thumb-w: 86px; }
+    .tt-card,
+    .tt-card-horizontal { gap: 12px; padding: 13px 0; }
+    .tt-card-thumb { border-radius: 8px; }
+    /* 手机上标题和摘要是同一块灰面，所以这里把间距再收紧，
+     * 靠字号差 + 颜色差分层，不靠留白（屏幕本来就窄） */
+    .tt-card-title { font-size: 14px; margin-bottom: 6px; line-height: 1.45; }
+    .tt-card-excerpt {
+        font-size: 11.5px;
+        line-height: 1.55;
+        margin-bottom: 7px;
+        -webkit-line-clamp: 2;
+    }
+    .tt-card-excerpt + .tt-card-meta { margin-top: 8px; }
+    .tt-card-meta { font-size: 10px; gap: 8px; }
+    .tt-card-meta svg { width: 10px; height: 10px; }
+    .tt-badge-cat,
+    .tt-badge-top { font-size: 10px; padding: 0 7px; }
+    .tt-gallery { gap: 6px; }
+    .tt-card-gallery .tt-gallery img { border-radius: 7px; }
+
+    .tt-main { display: block; }
+    .tt-main > .tt-sidebar,
+    .tt-article-layout > .tt-sidebar { display: none; }
+    .tt-main > .tt-sidebar:has(> .tt-widget-blogger),
+    .tt-article-layout > .tt-sidebar:has(> .tt-widget-blogger) {
+        display: block;
+        position: static;
+        width: 100%;
+        max-height: none;
+        margin-top: 16px;
+        padding: 0;
+        overflow: visible;
+    }
+    .tt-sidebar > :not(.tt-widget-blogger) { display: none; }
+    .tt-widget { padding: var(--tt-s4); }
+
+    .tt-breadcrumb { margin-bottom: var(--tt-s3); font-size: 12px; }
+    /* 手机上左右内边距不加到 46，17px 已经够窄；导语字号同步压一档 */
+    .tt-article { padding: 22px 17px; border-radius: var(--tt-radius); }
+    /* 【标题在手机上要缩字距，不能只缩字号】
+     *   桌面 34px 时 letter-spacing 0 是对的，但手机 375px 下去掉字距，
+     *   一个标题只能塞进 13 个汉字，中文长标题要折成两三行、每行都很短，
+     *   视觉上变成「一摞短句」而不是一个标题块。
+     *   这里给 -.6px（约 -2.3%），配合 25px 字号，
+     *   既保住「比正文大 1.8 倍」的领先量，又能让标题尽量收在一到两行内。
+     *   行高 1.3：手机上标题最多两行，1.3 让两行成块；再高就会散成两条。 */
+    .tt-article-title {
+        font-size: 25px;
+        line-height: 1.3;
+        letter-spacing: -.6px;
+        margin-bottom: 10px;
+    }
+    /* 手机上「编辑」缩到 10px、贴标题首行右侧（首行盒 32.5px，按钮约 16px，
+     * 上移 (32.5-16)/2 ≈ 8.2px）；它与标题同一侧沿，不再单独占一行。 */
+    .tt-article-titlerow { column-gap: 8px; }
+    .tt-article-titlerow .tt-edit-link {
+        margin-top: 8.2px;
+        padding: 1px 6px;
+        font-size: 10px;
+    }
+    .tt-article-lede {
+        padding-left: 0;
+        font-size: 13px;
+        line-height: 1.7;
+        margin-bottom: 13px;
+    }
+
+    .tt-post-meta { padding-bottom: 15px; margin-bottom: var(--tt-s4); }
+    .tt-post-meta-text { font-size: 12px; }
+    /* 手机上项间距略紧（7 → 6px），配合 12px 字级把六项压在一条线上 */
+    .tt-post-meta-sub > time,
+    .tt-post-meta-sub > span,
+    .tt-post-meta-sub > a {
+        white-space: nowrap;
+        margin-right: 6px;
+    }
+    /* :last-child 的 margin-right:0 已在全局规则里写过，这里不再重复 */
+
+    /* 【分隔点：手机上换成一格竖线】
+     *   中点「·」在极窄屏折行时会成为新行的第一个字，看起来像项目符号；
+     *   换成 1px 竖线更明确。高度 9px、line-height 20px 下垂直居中，
+     *   和日期数字的视觉中线一致。 */
+    .tt-post-meta-sub > .tt-dot {
+        display: inline-block;
+        vertical-align: middle;
+        width: 1px;
+        height: 9px;
+        margin: 0 5px 0 0;
+        background: var(--tt-border);
+        border-radius: 1px;
+        font-size: 0;
+        overflow: hidden;
+        text-indent: 0;
+    }
+
+    .tt-article-content,
+    .tt-article-content p,
+    .tt-article-content li { font-size: 14px; }
+    .tt-article-content h2 { font-size: 18px; margin-top: 22px; }
+    .tt-article-content h3 { font-size: 17px; }
+    .tt-article-content h4 { font-size: 15.5px; }
+    .tt-article-content pre { font-size: 11px; padding: 15px 12px; border-radius: 9px; }
+    .tt-article-content table { font-size: 11px; }
+    .tt-article-content th,
+    .tt-article-content td { padding: 8px; }
+
+    .tt-actions { gap: 6px; }
+    .tt-action { padding: 5px 10px; font-size: 11px; }
+    .tt-actions-stats { margin-left: 0; width: 100%; justify-content: flex-start; }
+
+    .tt-article-nav { grid-template-columns: 1fr; }
+    .tt-article-nav .tt-nav-right { text-align: left; }
+
+    .tt-comments { padding: var(--tt-s4); border-radius: var(--tt-radius); }
+    .tt-comment-fields { grid-template-columns: 1fr; }
+    /* 手机上回复列表不再缩进（扁平结构的核心：宽度不随层级递减）。
+     * 只把引导线内边距和间距收一点，保证正文仍有整行宽度。 */
+    .tt-comment-reply-list { padding-left: 8px; margin-top: 8px; }
+    .tt-comment-reply { gap: 8px; padding: 8px 0; }
+    .tt-comment-reply .tt-comment-content { font-size: 13px; }
+    .tt-comment-more > summary { padding: 6px 0; font-size: 11.5px; }
+    /* 手机上 summary 只保留文字宽度的点击区，竖向留白也收一点 */
+    .tt-comment-more-tail > summary,
+    .tt-comment-reply-list > .tt-comment-more > summary { padding: 6px 0; }
+    /* 手机上头像缩到 28px，给正文多让出一行宽度 */
+    .tt-comment-avatar,
+    .tt-comment-avatar-img { width: 28px; height: 28px; }
+    .tt-comment-item { gap: 8px; }
+    .tt-comment-content { font-size: 13.5px; line-height: 1.75; }
+    .tt-related { padding: var(--tt-s4); }
+
+    .tt-footer {
+        display: block;
+        margin: 0 13px;
+        width: auto;
+        padding: 16px 48px calc(20px + env(safe-area-inset-bottom, 0px));
+        text-align: center;
+        line-height: 1.55;
+    }
+    /* 手机上页脚分三行：品牌(logo+站名) / 版权备案 / 导航 / 统计，
+     * 每行都居中，别让 logo 和版权挤在同一行里被读成一串 */
+    .tt-footer-inner, .tt-footer-top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 9px;
+        justify-items: center;
+    }
+    .tt-footer-brand { flex-direction: column; gap: 6px; align-items: center; width: 100%; }
+    .tt-footer-meta { justify-content: center; row-gap: 3px; }
+    .tt-footer-nav { justify-content: center; row-gap: 6px; column-gap: 16px; }
+    .tt-footer-nav a { padding: 1px 2px; }
+    .tt-footer-stat { justify-content: center; }
+    .tt-footer-logo { max-width: 100%; }
+
+    .tt-backtop, .tt-toc-toggle {
+        display: grid;
+        position: fixed;
+        right: var(--tt-fab-right);
+        bottom: var(--tt-fab-bottom);
+        width: var(--tt-fab-size);
+        height: var(--tt-fab-size);
+        padding: 0;
+        border: 1px solid var(--tt-fab-border);
+        border-radius: 50%;
+        place-items: center;
+        background: var(--tt-fab-bg);
+        color: var(--tt-fab-fg);
+        box-shadow: var(--tt-shadow);
+    }
+    .tt-backtop svg, .tt-toc-toggle svg { width: 20px; height: 20px; stroke-width: 2.4; }
+    .tt-backtop:hover, .tt-toc-toggle:hover, .tt-toc-toggle.is-active {
+        background: var(--tt-fab-hover);
+        color: var(--tt-fab-fg);
+    }
+    .tt-backtop:focus-visible, .tt-toc-toggle:focus-visible { outline-color: var(--tt-fab-border); }
+    .tt-toc-toggle { z-index: 950; }
+    body:has(#tt-toc-toggle:not([hidden])) .tt-backtop {
+        bottom: calc(var(--tt-fab-bottom) + var(--tt-fab-size) + var(--tt-fab-gap));
+    }
+    .tt-toast { bottom: calc(var(--tt-fab-bottom) + 8px); }
+
+    /* 抽屉式目录 */
+    .tt-toc-panel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: auto;
+        width: auto;
+        max-height: 70vh;
+        margin: 0;
+        padding: var(--tt-s4) var(--tt-s4) calc(var(--tt-s5) + env(safe-area-inset-bottom, 0px));
+        border-radius: var(--tt-radius-lg) var(--tt-radius-lg) 0 0;
+        border: 0;
+        box-shadow: var(--tt-shadow-lg);
+        z-index: 1400;
+        transform: translateY(101%);
+        transition: transform .26s var(--tt-ease);
+        display: block;
+        overflow-y: auto;
+    }
+    .tt-toc-panel:not(.is-open) { visibility: hidden; }
+    .tt-toc-panel.is-open { transform: translateY(0); }
+    .tt-toc-close { display: inline-flex; }
+    .tt-toc-item { font-size: 13px; padding: 9px 10px; }
+
+    /* 只有「锁滚动」这一条与断点强相关：桌面端没有抽屉，不该锁页面 */
+    html.tt-toc-lock, html.tt-toc-lock body { overflow: hidden; }
+
+}
+
+@media (max-width: 420px) {
+    /* 只压站名字号，不要把品牌标记整个藏掉——
+     * 上一版在这里写了 .tt-logo span{display:none}，2×2 方块标记也是 span，
+     * 结果小屏上 logo 完全消失，页头只剩一排按钮（踩过）。 */
+    .tt-logo { font-size: 16px; gap: 7px; }
+    .tt-logo-mark { width: 22px; height: 22px; }
+    .tt-logo img.tt-logo-img { height: 22px; }
+    .tt-user-btn { padding: 0 10px; font-size: 12px; }
+    .tt-icon-btn { width: 32px; height: 32px; }
+    /* 小屏上标题与注脚各降一档，但保持 1.5 倍以上差距，不让两级塌成一级 */
+    .tt-article-title { font-size: 23px; line-height: 1.3; letter-spacing: -.5px; }
+    .tt-author-name { font-size: 12px; }
+    .tt-post-meta-text { font-size: 11.5px; }
+    .tt-article-titlerow .tt-edit-link { margin-top: 7.6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+    }
+}
+
+/* ============================================================
+ * 14. 打印：只留正文，砍掉一切交互层
+ * ============================================================ */
+@media print {
+    .tt-header, .tt-sidebar, .tt-footer, .tt-backtop, .tt-progress,
+    .tt-toc-panel, .tt-toc-toggle, .tt-actions,
+    .tt-related, .tt-comments, .tt-license,
+    .tt-code-copy, .tt-lightbox, .tt-toast { display: none !important; }
+    body { background: #fff; color: #000; padding: 0; }
+    .tt-main, .tt-main.tt-has-article-layout { display: block; margin: 0; padding: 0; }
+    .tt-article-layout { display: block; }
+    .tt-article {
+        box-shadow: none;
+        padding: 0;
+        border-radius: 0;
+    }
+    .tt-article-content { font-size: 12pt; color: #000; }
+    .tt-article-content pre { background: #f3f4f5; color: #111; border: 1px solid #ddd; }
+    .tt-article-content a { color: #000; text-decoration: underline; }
+}
+
+@media (min-width: 761px) { .tt-search-panel { display: none; } }
+.tt-card-title, .tt-card-excerpt, .tt-footer-meta { overflow-wrap: anywhere; }
+.tt-card-meta .tt-tag:empty { display: none; }
+@media (max-width: 760px) { .tt-lb-prev { left: 5px; } .tt-lb-next { right: 5px; } }
+
+/* ============================================================
+ * 15. 页头按钮毛玻璃：降级与性能兜底
+ * ------------------------------------------------------------
+ * 只有页头那排按钮 / 搜索胶囊 / 管理后台按钮用了 backdrop-filter：
+ *   · 不支持时退回原本的不透明纸面底，按钮轮廓不会消失；
+ *   · 窄屏降一档模糊半径（小屏难分辨，省电省帧）；
+ *   · prefers-reduced-transparency 用户直接关掉玻璃（无障碍偏好）。
+ * ============================================================ */
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+    .tt-icon-btn, .tt-user-btn, .tt-search {
+        background: var(--tt-surface-3);
+        border-color: var(--tt-border-2);
+    }
+    .tt-user-btn.tt-user-login { background: var(--tt-brand); border-color: transparent; }
+}
+
+@media (max-width: 760px) {
+    :root { --tt-blur-btn: 10px; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .tt-icon-btn, .tt-user-btn, .tt-search {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background: var(--tt-surface-3);
+    }
+    .tt-user-btn.tt-user-login { background: var(--tt-brand); }
+}
+
