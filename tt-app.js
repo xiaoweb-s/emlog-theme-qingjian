@@ -1,23 +1,3 @@
-/**
- * 青简主题 - 交互脚本
- * 依赖：无（原生 JS，defer 加载）
- *
- * 模块：
- *   1. 深色 / 浅色模式切换
- *   2. 卡片整块可点击
- *   3. 回到顶部
- *   4. 评论楼中楼回复
- *   5. 代码块一键复制
- *   6. 移动端导航横向滚动提示
- *   7. 手机端搜索面板
- *   8. 文章目录（TOC）
- *   9. 顶部阅读进度条
- *  10. 点赞 / 收藏 / 分享
- *  11. 评论区回填后滚动到评论框
- *
- * 配置来自 PHP 内联的 window.TT_CFG（见 module.php: tt_tpl_config()），
- * 开关全部能在后台「外观 → 模板 → 齿轮」里改，这里不写死。
- */
 (function () {
     'use strict';
 
@@ -29,18 +9,8 @@
         if (el && el.addEventListener) { el.addEventListener(type, fn, opts); }
     }
 
-    /* ========== 0. 轻提示 ========== */
     var toastTimer = null;
-    /**
-     * @param {string} msg   提示文字
-     * @param {string} type  'info' | 'error' | 'ok'，只影响配色
-     * @param {number} ms    停留时长，缺省按文字长度估算
-     *
-     * 【时长按长度估算】
-     *   固定 2 秒对「已复制」够用，但长句两秒读不完，刚看到就消失等于没提示。
-     *   下限 1800 而不是 2000：短提示（已发表 / 已复制）两秒显得拖沓，
-     *   人眼 1.8 秒足够读完四个字，再多就是在挡视线。
-     */
+
     function toast(msg, type, ms) {
         var box = document.getElementById('tt-toast');
         if (!box) {
@@ -53,18 +23,17 @@
         }
         box.textContent = msg;
         box.className = 'tt-toast' + (type && type !== 'info' ? ' is-' + type : '');
-        // 触发重排，保证连续两次 toast 的过渡动画都会播放
+
         void box.offsetWidth;
         box.classList.add('is-show');
 
         if (toastTimer) { clearTimeout(toastTimer); }
         var text = String(msg || '');
-        // 短提示 1.8 秒，长提示按字数递增，上限 5 秒（再长用户会烦）
+
         var dur = ms || Math.max(1800, Math.min(5000, text.length * 300));
         toastTimer = setTimeout(function () { box.classList.remove('is-show'); }, dur);
     }
 
-    /* ========== 1. 深色 / 浅色模式切换 ========== */
     function initTheme() {
         var btn = document.getElementById('tt-theme-toggle');
         if (!btn) { return; }
@@ -80,11 +49,43 @@
             try { localStorage.setItem('tt-theme', theme); } catch (e) {}
         }
 
+        function switchTheme(theme) {
+            var reduce = window.matchMedia
+                && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (reduce || typeof document.startViewTransition !== 'function') {
+                apply(theme);
+                return;
+            }
+            var r = btn.getBoundingClientRect();
+            var cx = r.left + r.width / 2;
+            var cy = r.top + r.height / 2;
+            var dx = Math.max(cx, window.innerWidth - cx);
+            var dy = Math.max(cy, window.innerHeight - cy);
+            var radius = Math.ceil(Math.sqrt(dx * dx + dy * dy));
+            var vt = document.startViewTransition(function () {
+                apply(theme);
+            });
+            vt.ready.then(function () {
+                root.animate(
+                    {
+                        clipPath: [
+                            'circle(0px at ' + cx + 'px ' + cy + 'px)',
+                            'circle(' + radius + 'px at ' + cx + 'px ' + cy + 'px)'
+                        ]
+                    },
+                    {
+                        duration: 520,
+                        easing: 'cubic-bezier(.4, 0, .2, 1)',
+                        pseudoElement: '::view-transition-new(root)'
+                    }
+                );
+            }).catch(function () {});
+        }
+
         on(btn, 'click', function () {
-            apply(currentTheme() === 'dark' ? 'light' : 'dark');
+            switchTheme(currentTheme() === 'dark' ? 'light' : 'dark');
         });
 
-        // 用户没手动选过时，跟随系统切换
         if (window.matchMedia) {
             var mq = window.matchMedia('(prefers-color-scheme: dark)');
             var onChange = function () {
@@ -95,7 +96,6 @@
         }
     }
 
-    /* ========== 2. 卡片整块可点击（保留中间键/新标签页行为） ========== */
     function initCards() {
         on(document, 'click', function (e) {
             var card = e.target.closest ? e.target.closest('.tt-card[data-href]') : null;
@@ -105,17 +105,31 @@
             window.location.href = card.getAttribute('data-href');
         });
 
+        document.addEventListener('pointerdown', function (e) {
+            if (!('startViewTransition' in document)) { return; }
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) { return; }
+
+            var card = e.target.closest ? e.target.closest('.tt-card[data-href]') : null;
+            if (!card) { return; }
+
+            var titleEl = card.querySelector('.tt-card-title a') || card.querySelector('.tt-card-title');
+            if (!titleEl) { return; }
+
+            titleEl.style.viewTransitionName = 'tt-article-title';
+        }, true);
+
+        document.addEventListener('pointerup', function () {
+            var named = document.querySelectorAll('[style*="view-transition-name"]');
+            Array.prototype.forEach.call(named, function (el) {
+                el.style.viewTransitionName = '';
+            });
+        }, { passive: true, capture: true });
     }
 
-    /* ========== 3. 回到顶部 ========== */
     function initBackTop() {
         var btn = document.getElementById('tt-backtop');
         if (!btn) { return; }
 
-        // 【显隐用 class 而不是 hidden 属性】
-        // 原来靠 hidden 属性 + .tt-backtop[hidden]{display:none!important} 硬切，
-        // 手机上会出现「突然弹出/消失」的跳变，也做不了淡入。
-        // 现在交给 .is-on 控制 opacity/visibility/transform，桌面端仍是常驻显示。
         function onScroll() {
             var on = window.scrollY > 400;
             btn.classList.toggle('is-on', on);
@@ -130,37 +144,12 @@
         });
     }
 
-    /* ========== 4. 评论楼中楼回复 ========== */
-    /**
-     * 评论表单改 ajax 提交
-     *
-     * 【为什么改】
-     *   内核的 emDirect()/emMsg() 是「整页替换或整页跳走」，
-     *   用户填完评论被甩到另一个页面，输入内容还可能丢 —— 体验很硬。
-     *   ajax 提交后用 toast 提示，停留原页，输入内容不丢。
-     *
-     * 【单一呈现：永远是 toast，永远不停在裸 JSON 页】
-     *   内核 Log_Controller::addComment() 只看 $resp 是否等于 'json' 分流。
-     *   这个字段由本函数在接管提交时注入（不进 HTML），保证：
-     *     · 正常情况 → fetch 拿 JSON → toast；
-     *     · fetch 被拦 / CSP / 网络抽风 → 提交到隐藏 iframe，同一表单、同一后端，
-     *       iframe 里就算出现 JSON 文本也看不见，页面不会离开文章页。
-     *   所以用户视角只有一种结果：留在当前页，右下角 toast。
-     *
-     * 【绝对不能做的事：form.submit() 兜底】
-     *   上一版在「回包不是 JSON」时执行 form.submit()，等同把同一条评论再 POST 一次：
-     *   第一次已入库（comment_saved 已跑完、comnum 已 +1），第二次撞上
-     *   isCommentTooFast()，emMsg('评论太快') —— 白卡片页就是这么来的。
-     */
     function initCommentSubmit() {
         var form = document.getElementById('commentform');
         if (!form) { return; }
 
         var submitting = false;
 
-        // 让内核按 JSON 回包：Log_Controller::addComment 认这个字段。
-        // 只在 JS 接管时才注入 —— JS 挂了就让内核自己走 emDirect() 跳转，
-        // 评论照常发布，用户回到文章页，不会卡在一段 JSON 文本上。
         var respInput = form.querySelector('input[name="resp"]');
         if (!respInput) {
             respInput = document.createElement('input');
@@ -171,7 +160,7 @@
         respInput.value = 'json';
 
         form.addEventListener('submit', function (e) {
-            // 浏览器原生校验没过就不接管，让浏览器自己提示
+
             if (form.checkValidity && !form.checkValidity()) { return; }
             e.preventDefault();
             if (submitting) { return; }
@@ -188,19 +177,15 @@
                 if (btn) { btn.disabled = false; btn.textContent = label; }
             }
 
-            /* 【结果分发】只有三种：发布成功 / 待审核 / 被拒收（+ 拿不到结果）
-             *   都走 toast，区别只在配色与是否清空输入框。 */
             function handle(json) {
                 var mode = (json.data && typeof json.data === 'object' && json.data.mode) ? json.data.mode : '';
 
-                // 被拒收：评论没入库，保留用户输入，让用户改
                 if (json.code !== 0 && mode !== 'review') {
                     restore();
                     toast(json.msg || '提交失败，请稍后再试', 'error');
                     return;
                 }
 
-                // 成功 or 待审核：评论都已入库，清空输入框、退出回复态
                 var textarea = document.getElementById('comment');
                 if (textarea) { textarea.value = ''; }
                 var pidInput = document.getElementById('comment-pid');
@@ -217,14 +202,13 @@
                     restore();
                     toast('已发表', 'ok');
                 } else {
-                    // 内核自己的待审核回包：data 是 lang 字符串
+
                     restore();
                     toast(typeof json.data === 'string' && json.data
                         ? json.data
                         : '评论已提交，等待审核后显示', 'ok');
                 }
 
-                // 刷新列表而不整页跳转：刷新后新评论才在 DOM 里
                 var list = document.querySelector('.tt-comment-list');
                 if (!list || !window.fetch) { return; }
                 setTimeout(function () {
@@ -241,16 +225,19 @@
                                 document.querySelector('.tt-comment-form').innerHTML = freshForm.innerHTML;
                             }
                             if (window.ttRebindComments) { window.ttRebindComments(); }
+
+                            var first = list.querySelector('.tt-comment-item');
+                            if (first) {
+                                requestAnimationFrame(function () {
+                                    first.classList.add('is-new');
+                                    setTimeout(function () { first.classList.remove('is-new'); }, 420);
+                                });
+                            }
                         })
-                        .catch(function () { /* 列表刷新失败不影响，用户手动刷新即可 */ });
+                        .catch(function () {  });
                 }, 400);
             }
 
-            /* 【降级通道：隐藏 iframe 提交】
-             *   只有 fetch 本身失败才走这里，不是"回包不合法"。
-             *   同一个表单投到隐藏 iframe：后端照常处理，浏览器不会离开当前页，
-             *   用户在 iframe 里看到的任何内容都不可见，因此不会出现裸 JSON 页。
-             *   代价是拿不到精确结果，只能提示「已提交」并刷新列表——但形态统一。 */
             function submitViaIframe() {
                 var name = 'tt-comment-sink';
                 var sink = document.querySelector('iframe[name="' + name + '"]');
@@ -266,7 +253,7 @@
                 var oldTarget = form.getAttribute('target');
                 var oldDisplay = form.style.display;
                 form.setAttribute('target', name);
-                // iOS Safari 对 display:none 的表单不执行提交，用定位移出视口代替
+
                 form.style.display = 'block';
                 form.style.position = 'absolute';
                 form.style.left = '-9999px';
@@ -292,24 +279,23 @@
                 }
 
                 sink.addEventListener('load', function (ev) {
-                    // 首次加载（about:blank）不算，避免秒判成功
+
                     if (!ev.target || !ev.target.contentWindow) { return; }
                     var doc = null;
                     try { doc = ev.target.contentWindow.document; } catch (err) { doc = null; }
                     if (!doc || !doc.body) { return; }
                     var txt = (doc.body.textContent || '').trim();
-                    if (txt === '') { return; }   // 还在导航中
+                    if (txt === '') { return; }
                     done();
 
-                    // 万一服务端确实回了 JSON，能解析就按真实结果处理
                     try {
                         var j = JSON.parse(txt);
                         if (j && typeof j.code === 'number') { handle(j); }
-                    } catch (err2) { /* 非 JSON：保持上面那条通用提示 */ }
+                    } catch (err2) {  }
                 });
 
                 form.submit();
-                // 网络彻底断掉时 load 不会触发，兜底解锁按钮
+
                 setTimeout(function () { if (!called) { restore(); toast('网络异常，请刷新页面确认是否已发表', 'error'); } }, 15000);
             }
 
@@ -327,15 +313,14 @@
                 var json = null;
                 try { json = JSON.parse(text); } catch (err) { json = null; }
                 if (!json || typeof json.code !== 'number') {
-                    // 回包不是 JSON：说明有别的输出混进来（BOM / notice / 别的插件 emMsg）。
-                    // 不重发！只提示，让用户刷新确认，避免生成第二条评论。
+
                     restore();
                     toast('提交结果确认失败，请刷新页面确认是否已发表', 'error');
                     return;
                 }
                 handle(json);
             }).catch(function () {
-                // 真正的网络层失败（断网 / CSP 拦截）才走 iframe，保证形态仍是一致的
+
                 submitViaIframe();
             });
         });
@@ -350,11 +335,7 @@
         on(document, 'click', function (e) {
             var btn = e.target.closest ? e.target.closest('.com-reply') : null;
             if (!btn) { return; }
-            /* 无条件阻止默认行为：
-             *   .com-reply 在回复列表里曾经是 <a href="...?action=addcom#commentform">，
-             *   响应逻辑只设置 pid 不跳转，浏览器却照常执行 href —— 点回复就跳页。
-             *   模板已改成 <button>，这里再挡一层：插件、旧缓存页面、第三方模板
-             *   只要用了 .com-reply 且带 href，都不会跳走。 */
+
             e.preventDefault();
             pidInput.value = btn.getAttribute('data-pid') || 0;
             if (cancelBtn) { cancelBtn.removeAttribute('hidden'); }
@@ -369,20 +350,6 @@
         }
     }
 
-    /* ========== 4b. 楼中楼「展开 / 收起」 ==========
-     *
-     * 结构说明（见 module.php: tt_render_comment）：
-     *   收起状态 = 1 条回复 + <details><summary>＋ 展开 N 条回复</summary>…</details>
-     *   展开状态 = 1 条回复 + 其余回复 + 末尾按钮「− 收起回复」
-     *
-     * 原生 details 的 content 必须排在 summary 之后，做不到「展开后把入口
-     * 挪到整楼最下面」，所以入口写了两份：
-     *   · summary  —— 负责展开（默认行为，不需要 JS）；
-     *   · .com-more-toggle[data-cid] —— 负责收起，点击后按 data-cid 找到
-     *     同一楼的 details 并关闭。
-     * 用按 cid 查找而不是 closest('details')，是为了不依赖按钮的 DOM 层级；
-     * 外面再套一层 details 的老写法也能正确收起。
-     */
     function initCommentMore() {
         on(document, 'click', function (e) {
             var btn = e.target.closest ? e.target.closest('.com-more-toggle') : null;
@@ -399,15 +366,6 @@
         });
     }
 
-    /* ========== 5. 代码块：语言角标 + 一键复制 ========== */
-    /**
-     * 语言角标不依赖剪贴板能力，所以先单独跑一遍：
-     * 从 <code class="language-xxx">（或 pre 自己的 class）里取出语言名，
-     * 写到 pre 的 data-lang，CSS 用 ::before 画在左上角。
-     *
-     * 常见别名统一收敛一下：js→JavaScript、sh/bash/zsh→Shell、yml→YAML，
-     * 免得同一个语言在正文里出现三种写法。
-     */
     var LANG_ALIAS = {
         js: 'JavaScript', jsx: 'JSX', ts: 'TypeScript', tsx: 'TSX',
         sh: 'Shell', bash: 'Shell', shell: 'Shell', zsh: 'Shell', console: 'Shell',
@@ -467,7 +425,6 @@
         });
     }
 
-    /* ========== 6. 移动端导航横向滚动时隐藏渐隐提示 ========== */
     function initNavScroll() {
         var nav = document.querySelector('.tt-nav');
         if (!nav) { return; }
@@ -478,10 +435,6 @@
         update();
     }
 
-    /* ========== 6.5 页头滚动状态（配合玻璃拟态页头） ==========
-     * 静止时页头底线几乎看不见，滚动超过 8px 后再显出来一点，
-     * 让「内容从页头下面穿过」这件事有明确的层次提示。
-     */
     function initHeaderState() {
         var header = document.querySelector('.tt-header');
         if (!header) { return; }
@@ -496,7 +449,6 @@
         apply();
     }
 
-    /* ========== 7. 手机端搜索面板展开 / 收起 ========== */
     function initMobileSearch() {
         var btn = document.getElementById('tt-search-toggle');
         var panel = document.getElementById('tt-search-panel');
@@ -531,21 +483,6 @@
         });
     }
 
-    /* ========== 8. 文章目录（TOC） ==========
-     *
-     * v4 结构（对齐 test/index.html）：
-     *   · 桌面：目录是「左侧 190px 白卡」（echo_log.php 里已有 .tt-toc-panel#tt-toc 空壳），
-     *     这里只负责扫标题、生成 <a>、填进 #tt-toc-list，并做滚动高亮。
-     *   · 手机（≤760px）：同一份 DOM 由 CSS 变成底部抽屉（.tt-toc.is-open + 遮罩 + #tt-toc-toggle）。
-     *
-     * 为什么改成「复用模板里的空壳」而不是自己造 aside：
-     *   上一版 JS 动态 createElement 一个 .tt-toc 再 absolute 定位到正文右边，
-     *   手机端与桌面端两套定位互相打架，遮罩残留过一次。现在结构由模板静态给出，
-     *   JS 只填空，桌面和三栏栅格天然对齐，抽屉只是同一节点的另一种 CSS 形态。
-     *
-     * 步骤：扫 h2~h6 → 生成稳定 slug（优先用作者手写的 id）→ 填列表 →
-     *       绑定点击滚动 + 滚动高亮 + 抽屉开合。
-     */
     function initToc() {
         if (CFG.toc === false) { return; }
 
@@ -559,6 +496,29 @@
         var closeBtn = document.getElementById('tt-toc-close');
         var toggle = document.getElementById('tt-toc-toggle');
         var mask = document.getElementById('tt-toc-mask');
+
+        var lastScrollY = 0;
+        var isLocked = false;
+
+        function lockScroll() {
+            if (isLocked) { return; }
+            var sw = window.innerWidth - root.clientWidth;
+            if (sw > 0) { body.style.paddingRight = sw + 'px'; }
+            root.style.overflow = 'hidden';
+            isLocked = true;
+        }
+
+        function unlockScroll() {
+            if (!isLocked) { return; }
+            root.style.overflow = '';
+            body.style.paddingRight = '';
+            isLocked = false;
+
+            var cur = window.scrollY || window.pageYOffset || 0;
+            if (Math.abs(cur - lastScrollY) > 1) {
+                window.scrollTo({ top: lastScrollY, left: 0, behavior: 'auto' });
+            }
+        }
 
         var minLevel = parseInt(CFG.tocMin, 10);
         if (!(minLevel >= 2 && minLevel <= 6)) { minLevel = 2; }
@@ -584,7 +544,6 @@
         Array.prototype.forEach.call(heads, function (h, i) {
             var level = parseInt(h.tagName.substring(1), 10);
 
-            // 已有 id 就沿用（作者手写的锚点不该被覆盖）
             var id = h.getAttribute('id');
             if (!id) {
                 id = slugify(h.textContent, 'section-' + (i + 1));
@@ -600,7 +559,6 @@
             items.push({ el: h, id: id, level: level, text: (h.textContent || '').trim() });
         });
 
-        // 少于 2 个标题不做目录：左栏会变成一张只有标题的空卡，占位难看
         if (items.length < 2) { return; }
         panel.hidden = false;
 
@@ -617,23 +575,46 @@
 
             on(a, 'click', function (e) {
                 e.preventDefault();
-                var headerH = parseInt(getComputedStyle(root).getPropertyValue('--tt-header-h'), 10) || 68;
-                var top = it.el.getBoundingClientRect().top + window.scrollY - headerH - 16;
-                var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                setOpen(false);
-                window.scrollTo({ top: top, behavior: reduce ? 'auto' : 'smooth' });
-                if (history.replaceState) { history.replaceState(null, '', fragment); }
-                // 手机端点了目录必须顺手关抽屉：上一版这里漏了遮罩复位，
-                // 表现为「点了目录，文章上蒙了一层灰色点不掉」。
+                goToItem(it, fragment);
             });
 
             list.appendChild(a);
             links.push(a);
         });
 
-        // 手机上目录可作为抽屉使用：没有目录的页面就不显示这个球
         if (toggle) {
             toggle.hidden = false;
+        }
+
+        function goToItem(it, fragment) {
+            var headerH = parseInt(getComputedStyle(root).getPropertyValue('--tt-header-h'), 10) || 68;
+
+            var dest = it.el.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - headerH - 16;
+            dest = Math.max(0, Math.round(dest));
+
+            var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            setOpen(false);
+            openIntent(reduce ? 260 : 1100);
+
+            var cur = window.scrollY || window.pageYOffset || 0;
+            var jump = reduce ? 'auto' : 'smooth';
+
+            requestAnimationFrame(function () {
+                if (Math.abs(cur - dest) < 4) {
+
+                    window.scrollTo({ top: Math.max(0, dest - 1), left: 0, behavior: 'auto' });
+                    requestAnimationFrame(function () {
+                        window.scrollTo({ top: dest, left: 0, behavior: jump });
+                    });
+                } else {
+                    window.scrollTo({ top: dest, left: 0, behavior: jump });
+                }
+            });
+
+            if (history.replaceState) {
+                try { history.replaceState(null, '', fragment); } catch (_) {  }
+            }
         }
 
         function setOpen(open) {
@@ -644,8 +625,25 @@
                 toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
                 toggle.setAttribute('aria-label', open ? '关闭目录' : '打开文章目录');
             }
-            // 抽屉打开时锁住页面滚动，避免手指滑到底下的正文
-            document.documentElement.classList.toggle('tt-toc-lock', open);
+
+            if (open) {
+                lastScrollY = window.scrollY || window.pageYOffset || 0;
+                root.style.setProperty('--tt-scroll-y', lastScrollY + 'px');
+                lockScroll();
+                root.classList.add('tt-toc-lock');
+            } else {
+                var wasLocked = root.classList.contains('tt-toc-lock');
+                root.classList.remove('tt-toc-lock');
+                if (wasLocked) { unlockScroll(); }
+            }
+
+            if (!open) {
+                requestAnimationFrame(function () {
+                    panel.style.transform = '';
+                    panel.style.transition = '';
+                    if (mask) { mask.style.opacity = ''; mask.style.transition = ''; }
+                });
+            }
         }
         setOpen(false);
 
@@ -657,19 +655,128 @@
         }
         if (closeBtn) { on(closeBtn, 'click', function () { setOpen(false); }); }
         if (mask) { on(mask, 'click', function () { setOpen(false); }); }
+
+        var drag = null;
+        var HANDLE = 90;
+
+        function onTouchStart(e) {
+            if (!window.matchMedia('(max-width: 760px)').matches) { return; }
+            if (!panel.classList.contains('is-open')) { return; }
+            if (e.touches.length !== 1) { return; }
+
+            var inHead = !!(e.target.closest && e.target.closest('.tt-toc-head'));
+
+            if (!inHead && list.scrollTop > 0) { return; }
+
+            drag = {
+                y: e.touches[0].clientY,
+                t: Date.now(),
+                moved: false,
+                active: true
+            };
+            panel.style.transition = 'none';
+            if (mask) { mask.style.transition = 'none'; }
+        }
+
+        function onTouchMove(e) {
+            if (!drag || !drag.active) { return; }
+            var dy = e.touches[0].clientY - drag.y;
+            if (dy <= 0) {
+
+                panel.style.transform = '';
+                drag.active = false;
+                return;
+            }
+            drag.moved = true;
+            var offset = Math.min(dy, panel.offsetHeight);
+            panel.style.transform = 'translateY(' + offset + 'px)';
+            if (mask) {
+                mask.style.opacity = String(Math.max(0, 1 - offset / panel.offsetHeight));
+            }
+            e.preventDefault();
+        }
+
+        function onTouchEnd(e) {
+            if (!drag) { return; }
+            var wasActive = drag.active;
+            var dy = (e.changedTouches[0] ? e.changedTouches[0].clientY : 0) - drag.y;
+            var dt = Math.max(1, Date.now() - drag.t);
+            var speed = dy / dt;
+
+            drag = null;
+            panel.style.transition = '';
+            if (mask) { mask.style.transition = ''; }
+            panel.style.transform = '';
+            if (mask) { mask.style.opacity = ''; }
+
+            if (!wasActive || dy <= 8) { return; }
+
+            if (dy > HANDLE || speed > 0.5) {
+                setOpen(false);
+            }
+        }
+
+        panel.addEventListener('touchstart', onTouchStart, { passive: true });
+        panel.addEventListener('touchmove', onTouchMove, { passive: false });
+        panel.addEventListener('touchend', onTouchEnd, { passive: true });
+        panel.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
         on(document, 'keydown', function (e) {
             if (e.key === 'Escape' && panel.classList.contains('is-open')) {
                 setOpen(false);
                 if (toggle) { toggle.focus(); }
             }
         });
-        // 视口变宽、抽屉恢复成桌面常驻左栏时，必须把遮罩和锁滚一起撤掉
+
         on(window, 'resize', function () {
             if (!window.matchMedia('(max-width: 760px)').matches && panel.classList.contains('is-open')) { setOpen(false); }
         }, { passive: true });
 
-        // ---- 高亮当前章节 ----
         var activeIdx = -1;
+
+        var scrollIntent = false;
+        var intentTimer = null;
+
+        function openIntent(ms) {
+            scrollIntent = true;
+            if (intentTimer) { clearTimeout(intentTimer); }
+            intentTimer = setTimeout(function () { scrollIntent = false; }, ms || 900);
+        }
+
+        function closeIntent() {
+            scrollIntent = false;
+            if (intentTimer) { clearTimeout(intentTimer); intentTimer = null; }
+        }
+
+        on(window, 'wheel', closeIntent, { passive: true });
+        on(window, 'touchstart', function (e) {
+
+            if (panel.contains(e.target)) { return; }
+            closeIntent();
+        }, { passive: true });
+        on(window, 'keydown', function (e) {
+            if (e.key === 'PageDown' || e.key === 'PageUp' || e.key === 'Home' || e.key === 'End' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                closeIntent();
+            }
+        });
+
+        var indicator = document.createElement('span');
+        indicator.className = 'tt-toc-indicator';
+        indicator.setAttribute('aria-hidden', 'true');
+        list.appendChild(indicator);
+
+        function moveIndicator() {
+            var l = links[activeIdx];
+            if (!l) {
+                indicator.style.opacity = '0';
+                return;
+            }
+            var top = l.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+            indicator.style.transform = 'translateY(' + top + 'px)';
+            indicator.style.height = l.offsetHeight + 'px';
+            indicator.style.opacity = '1';
+        }
+
         function setActive(idx) {
             if (idx === activeIdx) { return; }
             if (links[activeIdx]) {
@@ -681,13 +788,31 @@
 
             links[idx].classList.add('is-active');
             links[idx].setAttribute('aria-current', 'true');
+            moveIndicator();
 
-            // 目录比一屏还长时，让高亮项滚进可视区（用 rect 差值算相对偏移）
             var l = links[idx];
-            var offsetInList = l.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
-            if (offsetInList < list.scrollTop || offsetInList + l.offsetHeight > list.scrollTop + list.clientHeight) {
-                list.scrollTop = offsetInList - list.clientHeight / 2 + l.offsetHeight / 2;
+            var listRect = list.getBoundingClientRect();
+            var lRect = l.getBoundingClientRect();
+            var pad = 8;
+
+            if (scrollIntent) { return; }
+
+            var maxTop = Math.max(0, (list.scrollHeight || 0) - (list.clientHeight || 0));
+            var next = null;
+
+            if (lRect.top - listRect.top - pad < 0) {
+                next = list.scrollTop + (lRect.top - listRect.top - pad);
+            } else if (lRect.bottom - listRect.bottom + pad > 0) {
+                next = list.scrollTop + (lRect.bottom - listRect.bottom + pad);
             }
+
+            if (next === null) { return; }
+            next = Math.max(0, Math.min(maxTop, next));
+            if (Math.abs(next - list.scrollTop) < 0.5) { return; }
+
+            list.scrollTop = next;
+
+            moveIndicator();
         }
 
         var headerH = parseInt(getComputedStyle(root).getPropertyValue('--tt-header-h'), 10) || 68;
@@ -695,7 +820,7 @@
 
         function calcActive() {
             ticking = false;
-            var mark = window.scrollY + headerH + 120;   // 视口上部往下 120px 判定
+            var mark = window.scrollY + headerH + 120;
             var idx = 0;
             for (var i = 0; i < items.length; i++) {
                 var top = items[i].el.getBoundingClientRect().top + window.scrollY;
@@ -709,10 +834,9 @@
         }, { passive: true });
         on(window, 'resize', calcActive, { passive: true });
 
-        // 首次定位：带 hash 的话先对齐到对应章节
         if (location.hash && location.hash.length > 1) {
             var targetId = location.hash.substring(1);
-            try { targetId = decodeURIComponent(targetId); } catch (_) { /* 保留原锚点 */ }
+            try { targetId = decodeURIComponent(targetId); } catch (_) {  }
             var hit = items.filter(function (it) { return it.id === targetId; })[0];
             if (hit) {
                 setTimeout(function () {
@@ -728,7 +852,6 @@
         }
     }
 
-    /* ========== 9. 顶部阅读进度条 ========== */
     function initProgress() {
         if (CFG.progress === false) { return; }
 
@@ -747,12 +870,11 @@
             var pct;
 
             if (content) {
-                // 文章页：按「正文」算，而不是整页（评论区很长时会失真）。
-                // 起点取正文卡片顶部：还没滚到正文时就是 0，不会一进页面就显示一小截进度。
+
                 var rect = content.getBoundingClientRect();
                 var start = rect.top + window.scrollY;
                 var end = start + content.offsetHeight;
-                // 终点留出视口底部高度，滚到正文末尾时刚好 100%
+
                 var span = Math.max(1, (end - start) - (window.innerHeight * 0.5));
                 pct = (window.scrollY - start) / span;
             } else {
@@ -763,7 +885,6 @@
             fill.style.transform = 'scaleX(' + pct + ')';
             bar.setAttribute('aria-valuenow', Math.round(pct * 100));
 
-            // 顶部吸顶：滚过一点才显示，否则首屏一条线很突兀
             bar.classList.toggle('is-on', window.scrollY > 40);
         }
 
@@ -774,7 +895,6 @@
         calc();
     }
 
-    /* ========== 10. 点赞 / 收藏 / 分享 ========== */
     function initActions() {
         var box = document.querySelector('.tt-actions');
         if (!box) { return; }
@@ -806,7 +926,6 @@
             });
         }
 
-        /* ---- 点赞 ---- */
         var likeBtn = document.getElementById('tt-like-btn');
         var likeCountEl = document.getElementById('tt-like-count');
 
@@ -829,9 +948,6 @@
                 return true;
             }
 
-            /* 按钮文案跟着状态走：后台「点赞按钮文案」留空时是「点赞 → 已赞」。
-             * 之前服务端已经把这个串给了 TT_CFG，但没人用，切换状态时文字纹丝不动，
-             * 用户只能靠颜色判断自己点没点上（色弱用户等于没有反馈）。 */
             var likeTextEl = likeBtn.querySelector('.tt-action-text');
             function setLikeLabel(liked) {
                 if (!likeTextEl) { return; }
@@ -879,7 +995,6 @@
             });
         }
 
-        /* ---- 收藏（内核要求登录） ---- */
         var collectBtn = document.getElementById('tt-collect-btn');
         if (collectBtn) {
             var cbusy = false;
@@ -915,7 +1030,6 @@
             });
         }
 
-        /* ---- 分享 ---- */
         var shareBtn = document.getElementById('tt-share-btn');
         if (shareBtn) {
             on(shareBtn, 'click', function () {
@@ -925,11 +1039,10 @@
                 };
 
                 if (navigator.share) {
-                    navigator.share(data).catch(function () { /* 用户取消，不提示 */ });
+                    navigator.share(data).catch(function () {  });
                     return;
                 }
 
-                // 桌面端：复制链接
                 var done = function () { toast('已复制'); };
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     navigator.clipboard.writeText(data.url).then(done).catch(function () {
@@ -942,20 +1055,6 @@
         }
     }
 
-    /* ========== 11. 图片灯箱 ==========
-     *
-     * 覆盖三处图片：
-     *   · 正文 .tt-article-content img（文章 / 独立页面）
-     *   · 图集卡片 .tt-gallery img（首页三图）
-     *   · 微语 .tt-twitter-img img
-     *
-     * 关键点：
-     *   · 只接管「同一组」内的图片切换（正文只切正文的图，不会把头像也带进来）
-     *   · 图片链接如果指向大图（a[href] 是图片），优先用 a 的地址，正文常放缩略图
-     *   · 懒加载图 src 可能还是占位图，优先取 data-src / data-original
-     *   · 支持键盘左右/Esc、点击遮罩关闭；移动端支持左右滑动
-     *   · 打开时锁滚动（body 加 class），关闭还原到原位置
-     */
     function initLightbox() {
         if (CFG.lightbox === false) { return; }
 
@@ -965,16 +1064,16 @@
             { sel: '.tt-twitter-img img', root: '.tt-twitter-img' }
         ];
 
-        var box = null;      // 遮罩层
-        var imgEl = null;    // 当前大图
+        var box = null;
+        var imgEl = null;
         var idxEl = null;
-        var list = [];       // 当前组的图地址数组
+        var list = [];
         var cur = 0;
         var scrollY = 0;
-        var lastFocus = null;  // 打开前的焦点元素，关闭时还回去
+        var lastFocus = null;
 
         function realSrc(img) {
-            // 懒加载：真实地址常在 data-* 上，src 可能还是占位
+
             var cands = ['data-src', 'data-original', 'data-lazy-src', 'data-actualsrc', 'src'];
             for (var i = 0; i < cands.length; i++) {
                 var v = img.getAttribute(cands[i]);
@@ -984,7 +1083,7 @@
         }
 
         function resolveSrc(img) {
-            // 外面套了 <a> 且指向图片，用大图
+
             var a = img.closest ? img.closest('a') : null;
             if (a) {
                 var href = a.getAttribute('href') || '';
@@ -1026,12 +1125,10 @@
             on(box.querySelector('.tt-lb-prev'), 'click', function (e) { e.stopPropagation(); go(-1); });
             on(box.querySelector('.tt-lb-next'), 'click', function (e) { e.stopPropagation(); go(1); });
 
-            // 点空白处关闭（点图片本身不关）
             on(box, 'click', function (e) {
                 if (e.target === box || e.target.classList.contains('tt-lb-stage')) { close(); }
             });
 
-            // 键盘
             on(document, 'keydown', function (e) {
                 if (box.hidden) { return; }
                 if (e.key === 'Escape') { close(); }
@@ -1039,7 +1136,6 @@
                 else if (e.key === 'ArrowRight') { go(1); }
             });
 
-            // 触摸滑动
             var startX = 0, startY = 0, moved = false;
             on(box, 'touchstart', function (e) {
                 if (e.touches.length !== 1) { return; }
@@ -1085,14 +1181,12 @@
             list = urls;
             cur = Math.max(0, Math.min(start, urls.length - 1));
 
-            // 记下触发元素，关闭时把焦点还回去（否则焦点丢到 body，键盘用户迷失位置）
             lastFocus = document.activeElement;
             scrollY = window.scrollY;
             root.classList.add('tt-lb-open');
             box.hidden = false;
             render();
 
-            // 焦点移进弹层，读屏和键盘都能用
             box.querySelector('.tt-lb-close').focus();
         }
 
@@ -1101,19 +1195,18 @@
             box.hidden = true;
             root.classList.remove('tt-lb-open');
             imgEl.removeAttribute('src');
-            // 关闭后回到打开前的位置，避免锁滚动时页面跳顶
+
             window.scrollTo(0, scrollY);
             if (lastFocus && lastFocus.focus) { lastFocus.focus(); }
             lastFocus = null;
         }
 
-        // ---- 绑定 ----
         groups.forEach(function (g) {
             var imgs = document.querySelectorAll(g.sel);
             if (!imgs.length) { return; }
 
             Array.prototype.forEach.call(imgs, function (img) {
-                // 头像、表情、小图标不接管
+
                 if (img.closest && img.closest('.tt-avatar-fallback, .tt-comment-avatar, .tt-twitter-avatar')) { return; }
                 var w = parseInt(img.getAttribute('width'), 10);
                 var h = parseInt(img.getAttribute('height'), 10);
@@ -1124,7 +1217,6 @@
                     e.preventDefault();
                     e.stopPropagation();
 
-                    // 同组内的图按 DOM 顺序排，跳过空地址
                     var urls = [];
                     var start = 0;
                     Array.prototype.forEach.call(imgs, function (item) {
@@ -1140,46 +1232,80 @@
         });
     }
 
-    /* 手机端复用桌面导航，由菜单按钮控制展开状态。 */
     function initMobileMenu() {
         var btn = document.getElementById('tt-menu-toggle');
         var nav = document.getElementById('tt-site-nav');
         if (!btn || !nav) { return; }
 
+        function isOpen() { return nav.classList.contains('is-open'); }
+
         function setOpen(open) {
             nav.classList.toggle('is-open', open);
             btn.setAttribute('aria-expanded', open ? 'true' : 'false');
             btn.setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
+
+            btn.classList.toggle('is-active', open);
         }
         setOpen(false);
 
         on(btn, 'click', function (e) {
+
             e.stopPropagation();
-            setOpen(!nav.classList.contains('is-open'));
-            // 打开菜单时把搜索面板收起，两个面板不同时占用屏幕
-            var sp = document.getElementById('tt-search-panel');
-            var sb = document.getElementById('tt-search-toggle');
-            if (sp && !sp.hasAttribute('hidden')) {
-                sp.hidden = true;
-                if (sb) { sb.setAttribute('aria-expanded', 'false'); }
+            var next = !isOpen();
+            setOpen(next);
+            if (next) {
+
+                var sp = document.getElementById('tt-search-panel');
+                var sb = document.getElementById('tt-search-toggle');
+                if (sp && !sp.hasAttribute('hidden')) {
+                    sp.hidden = true;
+                    if (sb) { sb.setAttribute('aria-expanded', 'false'); }
+                }
             }
         });
 
-        on(document, 'keydown', function (e) {
-            if (e.key === 'Escape' && nav.classList.contains('is-open')) { setOpen(false); btn.focus(); }
+        function isInside(e) {
+            var path = (typeof e.composedPath === 'function') ? e.composedPath() : null;
+            if (path && path.length) {
+                for (var i = 0; i < path.length; i++) {
+                    var n = path[i];
+                    if (n === nav || n === btn) { return true; }
+
+                    if (n === document || n === window) { break; }
+                }
+                return false;
+            }
+
+            var t = e.target;
+            if (t && t.nodeType === 3) { t = t.parentNode; }
+            if (!t || !t.closest) { return false; }
+            return !!(t.closest('#tt-site-nav') || t.closest('#tt-menu-toggle'));
+        }
+
+        on(document, 'pointerdown', function (e) {
+            if (!isOpen()) { return; }
+            if (isInside(e)) { return; }
+            setOpen(false);
+        }, { passive: true });
+
+        on(document, 'click', function (e) {
+            if (!isOpen()) { return; }
+            if (isInside(e)) { return; }
+            setOpen(false);
         });
+
+        on(document, 'keydown', function (e) {
+            if (e.key === 'Escape' && isOpen()) { setOpen(false); btn.focus(); }
+        });
+
         var mobile = window.matchMedia('(max-width: 760px)');
-        on(window, 'resize', function () { if (!mobile.matches) { setOpen(false); } });
+        on(window, 'resize', function () { if (!mobile.matches && isOpen()) { setOpen(false); } });
+
         on(nav, 'click', function (e) {
-            if (mobile.matches && e.target.closest('a')) { setOpen(false); }
+            if (mobile.matches && e.target.closest && e.target.closest('a')) { setOpen(false); }
         });
     }
 
-    /* ========== 11. 评论翻译 ========== */
-    /**
-     * 事件委托，因为评论列表支持「展开更多回复」，新出现的按钮也要能点。
-     * 请求走 POST ?tt_trans=1，body 带 cid。
-     */
     function initCommentTrans() {
         if (!document.querySelector('.tt-trans-btn')) { return; }
 
@@ -1214,7 +1340,7 @@
                 if (!res || res.code !== 0 || !res.data || !res.data.text) {
                     throw new Error((res && res.msg) || '翻译失败');
                 }
-                // 原地把按钮换成译文块，不重排整条评论
+
                 var box = document.createElement('div');
                 box.className = 'tt-comment-trans';
                 box.setAttribute('data-cid', cid);
@@ -1230,42 +1356,18 @@
             }).catch(function (err) {
                 btn.classList.remove('is-loading');
                 if (label) { label.textContent = original; }
-                // 失败就用按钮本身的 tooltip 提示，不弹 alert 打断阅读
+
                 btn.setAttribute('title', (err && err.message) || '翻译失败，请稍后重试');
             });
         });
     }
 
-    /* ========== 12. 联系方式图标行 ========== */
-    /**
-     * [[联系方式图标行]]
-     *
-     * 两件事：
-     *   1. 邮箱反爬还原：模板里 data-m 存的是**反转后的地址**，
-     *      爬虫抓到的是 "moc.361@xxx" 这种乱码，这里反转回来设成 mailto。
-     *      为什么不在服务端直接输出？因为任何直接出现在源码里的明文邮箱
-     *      都会被采集；反转是成本最低、效果最直接的混淆。
-     *   2. QQ / 微信号点击复制：这类账号没有可跳转的 URL，
-     *      复制是唯一合理的交互。复制完用主题已有的 toast 提示。
-     */
     function initSocial() {
         var links = document.querySelectorAll('.tt-social-link');
         if (!links.length) { return; }
 
         Array.prototype.forEach.call(links, function (el) {
-            /* 邮箱：反转还原 → 走复制
-             *
-             * 为什么不再设 mailto:
-             *   模板里 data-m 存的是反转后的地址（反爬），这里还原成明文。
-             *   但还原后不写进 href —— 手机端 mailto: 会拉系统邮件 App，
-             *   没配账户的人点了就是白跳转；iOS / Gmail 对 mailto: 的解析也不一致。
-             *   统一改成复制，手机和桌面行为一致，还能直接粘到已有草稿里。
-             *
-             * 为什么用 execCommand 优先而不是 clipboard API：
-             *   很多博客站是 http 访问的（尤其是内网 / 测试环境），
-             *   navigator.clipboard 需要安全上下文，那里会直接 reject。
-             *   所以先试 clipboard，失败立刻退回 execCommand，两条路都留着。
-             */
+
             if (el.classList.contains('tt-social-mail')) {
                 var rev = el.getAttribute('data-m') || '';
                 if (!rev) { return; }
@@ -1280,7 +1382,6 @@
                 return;
             }
 
-            // 复制
             if (el.classList.contains('tt-social-copy')) {
                 el.addEventListener('click', function (e) {
                     e.preventDefault();
@@ -1292,9 +1393,6 @@
         });
     }
 
-    /**
-     * 复制文本 + toast 反馈（邮箱 / QQ / 微信共用）
-     */
     function copyText(text) {
         var done = function () { toast('已复制：' + text); };
         var fail = function () { toast('复制失败，请手动选择：' + text, 'error'); };
@@ -1308,11 +1406,6 @@
         }
     }
 
-    /**
-     * 老浏览器 / 非 https 环境下的复制兜底
-     * navigator.clipboard 需要安全上下文（https 或 localhost），
-     * 用 http 访问后台/前台的站点会拿不到，只能退回 execCommand。
-     */
     function legacyCopy(text) {
         var ta = document.createElement('textarea');
         ta.value = text;
@@ -1326,9 +1419,105 @@
         return ok;
     }
 
+    function initNavScrollSpy() {
+
+        if (!document.body.classList.contains('tt-page-home')) { return; }
+
+        var feed = document.getElementById('tt-feed-anchor');
+        var nav  = document.getElementById('tt-site-nav');
+        if (!feed || !nav) { return; }
+
+        var homeLink = null, docLink = null;
+        var links = nav.querySelectorAll('a');
+        Array.prototype.forEach.call(links, function (a) {
+            var href = a.getAttribute('href') || '';
+            if (href.indexOf('#tt-feed-anchor') !== -1) { docLink = a; }
+            else if (homeLink === null && a.className.indexOf('tt-nav-account') === -1) { homeLink = a; }
+        });
+        if (!docLink || !homeLink) { return; }
+
+        if (!('IntersectionObserver' in window)) { return; }
+
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+                var onList = en.isIntersecting;
+                docLink.classList.toggle('active', onList);
+                homeLink.classList.toggle('active', !onList);
+
+                if (onList) {
+                    docLink.setAttribute('aria-current', 'true');
+                    homeLink.removeAttribute('aria-current');
+                } else {
+                    homeLink.setAttribute('aria-current', 'page');
+                    docLink.removeAttribute('aria-current');
+                }
+            });
+        }, { rootMargin: '-20% 0px -60% 0px', threshold: 0 });
+
+        io.observe(feed);
+    }
+
+    function initPageTransition() {
+        var supportsViewTransition = 'startViewTransition' in document;
+
+        function isSamePageLink(a) {
+            var href = a.getAttribute('href');
+            if (!href) { return false; }
+            if (href.charAt(0) === '#') { return false; }
+            if (/^(mailto:|tel:|javascript:)/i.test(href)) { return false; }
+            if (a.target === '_blank' || a.hasAttribute('download')) { return false; }
+            if (a.hostname && a.hostname !== location.hostname) { return false; }
+
+            var u = new URL(a.href, location.href);
+            if (u.pathname !== location.pathname) { return false; }
+            return u.search === location.search;
+        }
+
+        document.addEventListener('pointerdown', function (e) {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
+            var a = e.target.closest ? e.target.closest('a[href]') : null;
+            if (!a) { return; }
+
+            if (!isSamePageLink(a) && !supportsViewTransition) {
+                body.classList.add('tt-leaving');
+            }
+        }, { passive: true });
+
+        document.addEventListener('click', function (e) {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
+            var a = e.target.closest ? e.target.closest('a[href]') : null;
+            if (!a) { return; }
+
+            var href = a.getAttribute('href') || '';
+            if (href.charAt(0) === '#') { return; }
+            if (!isSamePageLink(a)) { return; }
+            if (new URL(a.href, location.href).hash) { return; }
+
+            e.preventDefault();
+
+            if (window.scrollY <= 2) { return; }
+
+            var reduce = window.matchMedia
+                && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+
+            if (location.hash !== '#' && location.hash !== '') {
+                if (history.replaceState) { history.replaceState(null, '', location.pathname + location.search); }
+            }
+        }, { passive: false });
+
+        function clear() { body.classList.remove('tt-leaving'); }
+        document.addEventListener('pointerup', clear, { passive: true });
+        document.addEventListener('pointercancel', clear, { passive: true });
+        document.addEventListener('dragstart', clear, { passive: true });
+
+        window.addEventListener('pageshow', function (ev) {
+            if (ev.persisted) { clear(); }
+        });
+    }
+
     function boot() {
-        // 遮罩要在 initToc 绑定之前存在：initToc 会读 #tt-toc-mask 挂点击关闭。
-        // 模板里只在文章页输出 #tt-toc 空壳，遮罩由这里按需补一个。
+
         if (document.getElementById('tt-toc') && !document.getElementById('tt-toc-mask')) {
             var mask = document.createElement('div');
             mask.className = 'tt-toc-mask';
@@ -1359,6 +1548,8 @@
         initCommentMore();
         initCommentTrans();
         initSocial();
+        initNavScrollSpy();
+        initPageTransition();
     }
 
     if (document.readyState === 'loading') {

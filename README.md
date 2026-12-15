@@ -50,12 +50,14 @@
 1. 把整个 `qingjian` 目录放进站点 `content/templates/`：
 
    ```
-   content/templates/qingjian/qingjian/
-   └── header.php
+   content/templates/qingjian/
+   ├── header.php
+   ├── footer.php
+   ├── module.php
+   └── ...
    ```
 
-   > ⚠️ 目录结构必须是 `模板名/模板名.php` 那套。Emlog 认的是
-   > `content/templates/qingjian/` 下的一整套模板文件。
+   > 目录结构必须是 `content/templates/qingjian/` 下直接放模板文件。
 
 2. 后台「外观 → 模板」找到 **青简** → 启用
 3. 点模板卡片的齿轮进入设置页，按需调整
@@ -73,7 +75,7 @@
 | `echo_log.php` | 文章详情页（三栏布局） |
 | `page.php` | 自定义页面 |
 | `side.php` | 侧边栏（按后台小工具配置动态输出） |
-| `module.php` | 主题函数库（100KB+，所有模板都 include 它） |
+| `module.php` | 主题函数库（所有模板都 include 它） |
 | `options.php` | 后台模板设置项定义 |
 | `plugins.php` | 模板级钩子（阅读量防刷、点赞守卫、翻译端点） |
 | `t.php` | 微语独立页面 |

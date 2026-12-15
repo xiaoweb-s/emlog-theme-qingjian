@@ -1,13 +1,10 @@
 <?php
-/**
- * 青简主题 - 404 页面
- */
+
 if (!defined('EMLOG_ROOT')) { exit('error!'); }
 require_once View::getView('module');
 
 include View::getView('header');
 
-// 顺手给几条热门文章，别让访客空着手走
 $tt_hot = function_exists('tt_hot_logs') ? tt_hot_logs(5) : array();
 ?>
 <div class="tt-404">

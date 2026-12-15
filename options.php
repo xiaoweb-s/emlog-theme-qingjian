@@ -1,22 +1,12 @@
 <?php
 /*@support tpl_options*/
 
-/**
- * 青简主题 - 模板设置
- *
- * 在后台「外观 → 模板」页面，点击当前主题卡片右侧的齿轮图标即可打开本设置面板。
- * 读取方式：tt_opt('键名') / tt_opt_on('键名')（定义在 module.php）。
- *
- * 注意：这里只用 Emlog Pro 内置支持的 4 种类型（radio / image / text / checkon）。
- * number、slider、border 等扩展类型需要额外的主题选项框架插件，未使用。
- */
-
 defined('EMLOG_ROOT') || exit('access denied!');
 
 if (!function_exists('tt_theme_options')) {
     function tt_theme_options() {
         return [
-            // 分组导航：key 会被下面各配置项的 labels 引用
+
             'TplOptionsNavi' => [
                 'name'        => '青简主题设置',
                 'values'      => [
@@ -28,7 +18,6 @@ if (!function_exists('tt_theme_options')) {
                 ],
                 'description' => '所有选项保存后刷新前台即可生效。热门文章数量、页脚文案等通用项请在 Emlog 自带的后台设置里改，不在这里重复。',
             ],
-            /* ================= 首页列表 ================= */
 
             'tt_hero_on' => [
                 'labels'      => 'tpl-home',
@@ -71,7 +60,6 @@ if (!function_exists('tt_theme_options')) {
                 'description' => '按钮跳转到页面下方文章列表。留空则不显示按钮。',
             ],
 
-
             'tt_home_cover' => [
                 'labels'      => 'tpl-home',
                 'type'        => 'checkon',
@@ -107,8 +95,6 @@ if (!function_exists('tt_theme_options')) {
                 'description' => '卡片底部那行灰色元信息。',
             ],
 
-            /* ================= 侧边栏 ================= */
-
             'tt_side_sticky' => [
                 'labels'      => 'tpl-side',
                 'type'        => 'checkon',
@@ -118,7 +104,13 @@ if (!function_exists('tt_theme_options')) {
                 'description' => '开启后侧边栏会吸附在视口顶部，长文章阅读时不用反复滚回顶部。',
             ],
 
-            /* ---- 个人资料卡：联系方式 ---- */
+            'tt_side_mobile' => [
+                'labels'      => 'tpl-side',
+                'type'        => 'text',
+                'name'        => '手机端显示的侧边栏组件',
+                'default'     => 'blogger',
+                'description' => '填写小工具类型名，用英文逗号分隔；留空表示手机端隐藏整个侧边栏。默认只显示个人资料卡（blogger）。例如：blogger,calendar,sort,twitter,newcomm。公众号/自定义组件可用 custom_wg_xxx 类型名。桌面端不受此项影响。',
+            ],
 
             'tt_social_on' => [
                 'labels'      => 'tpl-side',
@@ -202,8 +194,6 @@ if (!function_exists('tt_theme_options')) {
                 'description' => '只填 ID。做成「点击复制」，不跳转。留空则隐藏。',
             ],
 
-            /* ================= 外观 ================= */
-
             'tt_brand_color' => [
                 'labels'      => 'tpl-look',
                 'type'        => 'text',
@@ -246,8 +236,6 @@ if (!function_exists('tt_theme_options')) {
                 'default'     => '',
                 'description' => '只显示这里列出的导航名，用逗号分隔，如「关于,友链」。留空则走默认规则：一级分类全部输出，自定义导航排除「登录 / 注册 / 后台 / 关于」等入口项（想放回页脚就把名字填到这里）。',
             ],
-
-            /* ================= 文章页 ================= */
 
             'tt_article_lede' => [
                 'labels'      => 'tpl-article',
@@ -293,8 +281,6 @@ if (!function_exists('tt_theme_options')) {
                 'description' => '建议 2 ~ 8。',
             ],
 
-            /* ================= 评论翻译 ================= */
-
             'tt_trans_on' => [
                 'labels'      => 'tpl-article',
                 'type'        => 'checkon',
@@ -319,8 +305,6 @@ if (!function_exists('tt_theme_options')) {
                 'default'     => '8',
                 'description' => '少于这个字数的评论不提供翻译，避免「ok」「thanks」这类无意义翻译。建议 5 ~ 15。',
             ],
-
-            /* ================= 版权声明 ================= */
 
             'tt_article_license' => [
                 'labels'      => 'tpl-article',
@@ -354,8 +338,6 @@ if (!function_exists('tt_theme_options')) {
                 'default'     => '',
                 'description' => '可选。显示在声明末尾的一行小字，例如「文中代码示例采用 MIT 协议」。留空不显示。',
             ],
-
-            /* ================= 互动与统计 ================= */
 
             'tt_article_toc' => [
                 'labels'      => 'tpl-article',

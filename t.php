@@ -1,14 +1,10 @@
 <?php
-/**
- * 青简主题 - 微语（碎语）页面模板
- * 原主题只有 widget_twitter 小工具，没有页面模板，点「更多碎语」会 404
- */
+
 if (!defined('EMLOG_ROOT')) { exit('error!'); }
 require_once View::getView('module');
 
 global $CACHE;
-// 先于 header 定义，header 会用它判断当前不是文章页
-// Emlog Pro 内核没有微语前端路由，$tws 通常不会被注入，这里自己查库
+
 $tws = isset($tws) && is_array($tws) ? $tws : array();
 if (empty($tws)) { $tws = tt_twitter_rows(50); }
 

@@ -1,21 +1,8 @@
 <?php
-/**
- * 青简主题 - 文章详情页模板（v4：三栏，对齐 test/index.html）
- *
- * 布局：
- *   左 190px  文章目录（白卡，吸顶；正文里没有 h2/h3 时由 side.php 之外的逻辑隐藏）
- *   中 auto   正文白卡（面包屑 → 标题 → 作者元信息 → 正文 → 版权声明 → 标签/互动 → 上下篇）
- *   右 240px  与首页同一套小工具面板（个人资料 / 日历 / 分类）
- *
- * ≤1180px 收掉右栏，≤860px 收掉左栏改用手机底部的抽屉式目录。
- * 目录的 DOM 由 tt-app.js 生成（它自己扫正文标题），所以左栏这里只留一个空壳容器。
- */
+
 if (!defined('EMLOG_ROOT')) { exit('error!'); }
 require_once View::getView('module');
 
-// 阅读量防刷：内核在本文件 include 之前已经执行过 updateViewCount($logid)，
-// 这里做的是「超出配额就把那一次扣回去」，点击与否由后台设置决定。
-// 必须在 header 之前调用：header 后面紧跟着就输出 views 了。
 tt_view_count_boot();
 
 include View::getView('header');
@@ -28,18 +15,11 @@ $tt_views  = isset($views) ? intval($views) : 0;
 $tt_comnum = isset($comnum) ? intval($comnum) : 0;
 $tt_cover  = isset($log_cover) ? tt_fix_url($log_cover) : '';
 
-// 作者信息
 $tt_author_name   = tt_get_author_name($tt_author);
 $tt_author_avatar = tt_get_author_avatar($tt_author);
 
-// 阅读时长
 $tt_read = tt_reading_time(isset($log_content) ? $log_content : '');
 
-/**
- * 导语：标题下那句「这篇在讲什么」。
- * 优先用 Emlog 自带的摘要字段（$log_description），没有就从正文第一段自动提取；
- * 太短时 tt_lede() 会返回空串，模板就不输出这一块。
- */
 $tt_desc_field = '';
 foreach (array('log_description', 'log_des', 'description') as $tt_df) {
     if (isset($$tt_df)) {
@@ -49,19 +29,16 @@ foreach (array('log_description', 'log_des', 'description') as $tt_df) {
 }
 $tt_lede = tt_lede(isset($log_content) ? $log_content : '', $tt_desc_field, 78);
 
-// 主题设置
 $tt_show_cover    = tt_opt_on('tt_article_cover');
 $tt_show_readtime = tt_opt_on('tt_article_readtime');
 $tt_show_lede      = tt_opt_on('tt_article_lede');
 $tt_show_related  = tt_opt_on('tt_article_related');
 $tt_related_num   = tt_opt_int('tt_article_related_num', 1, 12);
 
-// 阅读量以「里层真实值」为准：若刚被防刷扣回，$tt_views 同步成库里减 1 后的值
 if (isset($GLOBALS['views']) && is_numeric($GLOBALS['views'])) {
     $tt_views = intval($GLOBALS['views']);
 }
 
-// 相关文章预取
 $tt_sortid = 0;
 $reg =& tt_registry();
 if (isset($reg['sort'][$tt_logid])) {
@@ -76,11 +53,10 @@ if (isset($reg['sort'][$tt_logid])) {
 $related_logs = $tt_show_related ? tt_related_logs($tt_logid, $tt_sortid, $tt_related_num) : array();
 if (!empty($related_logs)) { tt_prefetch_logs($related_logs); }
 
-// 文章模板自行闭合三栏，并复用 Emlog 侧栏。
 ?>
 <div class="tt-article-layout">
 
-    <?php // ---------- 左：目录（空壳，tt-app.js 往 .tt-toc-list 里填标题） ---------- ?>
+    <?php ?>
     <?php $tt_toc_on = tt_opt_on('tt_article_toc'); ?>
     <?php if ($tt_toc_on): ?>
     <aside class="tt-widget tt-toc-panel" id="tt-toc" aria-label="文章目录" hidden>
@@ -110,7 +86,7 @@ if (!empty($related_logs)) { tt_prefetch_logs($related_logs); }
             <?php editflg($tt_logid, $tt_author); ?>
         </div>
 
-        <?php // 导语：标题之后唯一允许出现的正文级文字，做轻，不抢标题 ?>
+        <?php ?>
         <?php if ($tt_show_lede && $tt_lede !== ''): ?>
         <p class="tt-article-lede" itemprop="description"><?php echo tt_esc($tt_lede); ?></p>
         <?php endif; ?>
@@ -152,14 +128,14 @@ if (!empty($related_logs)) { tt_prefetch_logs($related_logs); }
         <?php echo $log_content; ?>
     </div>
 
-    <?php // 版权声明卡片：放在正文之后、标签与互动按钮之前
-          // 这个位置是「读完正文、准备复制/转载」的决策点，比塞在页脚有效得多 ?>
+    <?php
+          ?>
     <?php tt_license_block($tt_logid); ?>
 
     <footer class="tt-article-footer">
         <div class="tt-article-tags"><?php blog_tag($tt_logid); ?></div>
 
-        <?php // 点赞 / 收藏 / 分享：放在标签下、上下篇上方，正好是读完文章手指所在的位置 ?>
+        <?php ?>
         <?php tt_article_actions($tt_logid, $tt_comnum); ?>
 
         <?php neighbor_log($neighborLog); ?>
@@ -201,7 +177,7 @@ if (!empty($related_logs)) { tt_prefetch_logs($related_logs); }
     <h3 class="tt-comments-title" id="tt-comments-title">网友评论（<?php echo $tt_comnum; ?>）</h3>
     <?php blog_comments_post($tt_logid, $ckname, $ckmail, $ckurl, $verifyCode, $allow_remark); ?>
     <div class="tt-comment-list"><?php blog_comments($comments, $tt_comnum); ?></div>
-    <?php /* 评论分页已由 blog_comments() 内部从 $comments['commentPageUrl'] 输出，这里不要重复渲染 */ ?>
+    <?php  ?>
 </section>
 
     </div><!-- /.tt-article-col -->

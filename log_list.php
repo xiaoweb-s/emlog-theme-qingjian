@@ -1,28 +1,14 @@
 <?php
-/**
- * 青简主题 - 首页 / 列表页模板（v4：卡片结构对齐 test/index.html）
- *
- * 视觉结构（和 test 一致）：
- *   Hero 主视觉 → 区块标题「最新文章」+ 右侧「查看文章 ›」→ 一整张白卡，
- *   白卡内每篇文章是一行：左 160×105 缩略图 + 右（标题+分类徽章 / 摘要 / 元信息行），
- *   行与行之间 1px 淡线分隔。
- *
- * 卡片类型由 tt_card_data() 决定（text / horizontal / gallery / large），
- * 首页默认全部走 horizontal（test 的信息流就是「图左文右」），
- * 只有关闭封面时才退化成纯文字卡片——不在首页混排大图与图集，
- * 否则一屏里三种节奏互相抢镜。
- */
+
 if (!defined('EMLOG_ROOT')) { exit('error!'); }
 require_once View::getView('module');
 
-// 批量预取本页所有文章的附件 / 分类 / 标签（3 次查询搞定，避免逐篇查询）
 tt_prefetch_logs(isset($logs) ? $logs : array());
 
 include View::getView('header');
 
 $tt_has_filter = isset($sortid) || isset($tag) || isset($keyword) || isset($record) || isset($_GET['record']);
 
-// 主题设置（后台「外观 → 模板 → 齿轮」）
 $tt_show_cover   = tt_opt_on('tt_home_cover');
 $tt_show_excerpt = tt_opt_on('tt_home_excerpt');
 $tt_show_meta    = tt_opt_on('tt_home_meta');
@@ -33,7 +19,7 @@ elseif (isset($tag))     { $tt_section_name = '标签：' . $tag; }
 elseif (isset($record) || isset($_GET['record'])) { $tt_section_name = '文章归档'; }
 elseif (isset($sortid))  { $tt_section_name = isset($sortName) ? $sortName : '分类文章'; }
 ?>
-<?php // Hero 只在首页出现：分类页/标签页/搜索结果页都有明确主题，再加主视觉是重复 ?>
+<?php ?>
 <?php if (!$tt_has_filter) { tt_hero_block(); } ?>
 
 <?php if ($tt_has_filter): ?>
@@ -47,19 +33,11 @@ elseif (isset($sortid))  { $tt_section_name = isset($sortName) ? $sortName : '�
 <?php endif; ?>
 
 <?php
-/**
- * 【挂载点：index_loglist_top】
- *   Emlog 文档要求模板保留这四个挂载点（index_head / index_footer /
- *   index_loglist_top / log_related），否则依赖它们的插件会"启用成功但完全没效果"。
- *
- *   位置选在「区块标题之前」而不是标题与列表之间：
- *   公告条、活动横幅这类内容应该出现在整个内容区的最上方，
- *   夹在标题和第一条文章之间会把标题和正文割开。
- */
+
 ?>
 <?php doAction('index_loglist_top'); ?>
 
-<?php // 区块标题行：左边绿色竖条 + 标题，右边「查看文章 ›」，和 test 的 section-head 一致 ?>
+<?php ?>
 <div class="tt-section-head">
     <div class="tt-section-title"><?php echo tt_esc($tt_section_name); ?></div>
     <?php if (!$tt_has_filter && !empty($logs)): ?>
@@ -72,6 +50,7 @@ elseif (isset($sortid))  { $tt_section_name = isset($sortName) ? $sortName : '�
 <div class="tt-feed" id="tt-feed-anchor">
 <?php if (!empty($logs)): ?>
     <?php $tt_fallback_index = 0; ?>
+    <?php $tt_card_index = 0; ?>
     <?php foreach ($logs as $value):
         $logid      = intval($value['logid']);
         $log_url    = isset($value['log_url']) ? $value['log_url'] : Url::log($logid);
@@ -86,18 +65,20 @@ elseif (isset($sortid))  { $tt_section_name = isset($sortName) ? $sortName : '�
         $comnum     = isset($value['comnum']) ? intval($value['comnum']) : 0;
         $top        = isset($value['top']) ? $value['top'] : 'n';
 
-        // 一次性取得缩略图（原来 type + thumb + images 要算两遍）
         $thumb = $tt_show_cover ? tt_get_thumb(isset($value['content']) ? $value['content'] : $content, $logid, $log_cover) : '';
         if ($tt_show_cover && $thumb === '') {
-            // 每页轮换兜底图，避免相邻的无封面文章重复用图。
+
             $fallbacks = array('cover-desk.jpg', 'cover-leaves.jpg', 'cover-sea.jpg');
             $thumb = tt_asset('assets/' . $fallbacks[$tt_fallback_index % count($fallbacks)]);
             $tt_fallback_index++;
         }
-        // 关闭封面时保留纯文字布局。
+
         $card_type = ($tt_show_cover && $thumb !== '') ? 'horizontal' : 'text';
+
+        $tt_i = $tt_card_index % 8;
+        $tt_card_index++;
     ?>
-    <article class="tt-card tt-card-<?php echo tt_esc($card_type); ?>" data-href="<?php echo tt_esc_url($log_url); ?>">
+    <article class="tt-card tt-card-<?php echo tt_esc($card_type); ?>" style="--tt-i:<?php echo $tt_i; ?>" data-href="<?php echo tt_esc_url($log_url); ?>">
         <?php if ($card_type === 'horizontal'): ?>
             <a class="tt-card-thumb" href="<?php echo tt_esc_url($log_url); ?>" tabindex="-1" aria-hidden="true">
                 <img src="<?php echo tt_esc_url($thumb); ?>" alt="" loading="lazy" decoding="async">

@@ -1,18 +1,7 @@
 <?php
-/**
- * 青简主题 - 加密文章输入密码页
- *
- * 内置调用：Log_Model::authPassword() 校验失败时
- *   if (view::isTplExist('pw')) { include view::getView('pw'); }
- * 此刻处在 Log_Controller::displayContent() 的作用域内，可直接用：
- *   $logid / $log_title / $log_cover / $author / $date / $password（密文）
- *
- * 注意：本文件输出的是**完整 HTML 文档**（不是片段），
- * 因为内核是在 header 都还没 include 的时候就把这里 include 进来并结束请求的。
- */
+
 if (!defined('EMLOG_ROOT')) { exit('error!'); }
 
-// 本文件在最早期被 include，模板 module 可能还没加载
 if (!function_exists('tt_esc')) {
     require_once View::getView('module');
 }
@@ -22,7 +11,6 @@ $tt_pw_title  = isset($log_title) ? (string)$log_title : '';
 $tt_pw_author = isset($author) ? $author : '';
 $tt_pw_date   = isset($date) ? intval($date) : 0;
 
-// 站点信息：pw.php 是最早执行的，内核注入的 $blogname 可能还没到，兜底读 Option
 $tt_pw_site = '';
 if (isset($blogname) && $blogname !== '') {
     $tt_pw_site = (string)$blogname;
@@ -30,14 +18,6 @@ if (isset($blogname) && $blogname !== '') {
     $tt_pw_site = (string)Option::get('blogname');
 }
 
-/**
- * 加密文章的密码页主色。
- * 【兜底值必须是主题的真实默认色】
- *   原来写的是 '#f04142'——上一版的红色。这个文件在内核注入主题设置之前就执行，
- *   tt_opt() 读不到时会落到这个兜底上，于是密码页永远是红色，
- *   和站内其他地方（莫兰迪绿）完全两套观感。
- *   改成与 module.php tt_defaults() 里 tt_brand_color 一致的值。
- */
 $tt_pw_brand = '#668b68';
 if (function_exists('tt_opt')) {
     $tt_pw_b = trim((string)tt_opt('tt_brand_color'));
@@ -50,7 +30,6 @@ if (class_exists('Option')) { $tt_pw_favicon = trim((string)Option::get('favicon
 if ($tt_pw_favicon === '' && function_exists('tt_opt')) { $tt_pw_favicon = trim((string)tt_opt('tt_favicon_img')); }
 $tt_pw_favicon = function_exists('tt_safe_url') ? tt_safe_url($tt_pw_favicon) : $tt_pw_favicon;
 
-// 提交到当前 URL 本身（内核在同一请求里读 $_POST['logpwd']）
 $tt_pw_action = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '';
 ?>
 <!DOCTYPE html>
